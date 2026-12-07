@@ -502,7 +502,7 @@ function drawHome(){const x=W-36,y=11;ctx.fillStyle='rgba(255,255,255,.85)';ctx.
 function drawMute(){const x=W-14,y=11;ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.moveTo(x-6,y-2);ctx.lineTo(x-3,y-2);ctx.lineTo(x+1,y-5);ctx.lineTo(x+1,y+5);ctx.lineTo(x-3,y+2);ctx.lineTo(x-6,y+2);ctx.closePath();ctx.fill();ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=1.1;if(muted){ctx.beginPath();ctx.moveTo(x+3,y-3);ctx.lineTo(x+7,y+3);ctx.moveTo(x+7,y-3);ctx.lineTo(x+3,y+3);ctx.stroke();}else{ctx.beginPath();ctx.arc(x+2,y,3.4,-.8,.8);ctx.stroke();}}
 
 // ---------- run state ----------
-let state='gag',G=LS.get('craniac_save',null),best=0,paused=false,gt=0,FIN=null,M=null,won=LS.get('craniac_won',0)|0,lockMsg=0,lockTaps=0,tea0=0,teaLast=null;
+let gagGo=false,state='gag',G=LS.get('craniac_save',null),best=0,paused=false,gt=0,FIN=null,M=null,won=LS.get('craniac_won',0)|0,lockMsg=0,lockTaps=0,tea0=0,teaLast=null;
 function setSet(s){s=clamp(s|0,0,QS.length-1);SET=s;Q=QS[s];best=LS.get(sk('craniac_best'),0);LS.set('craniac_set',s);}
 setSet(G&&G.set!=null?G.set:Math.min(LS.get('craniac_set',0)|0,won));
 function deckDraw(){let d=LS.get(sk('craniac_deck'),[]);if(!Array.isArray(d)||!d.length){d=Q.map((_,i)=>i);for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]];}}d=d.filter(i=>i>=0&&i<Q.length);if(!d.length)d=[Math.floor(Math.random()*Q.length)];let i=d.pop();LS.set(sk('craniac_deck'),d);return i;}
@@ -1166,7 +1166,7 @@ function mgDraw(){M.draw();
 // =========================================================
 let last=performance.now();
 function update(dt){gt+=dt;shake=Math.max(0,shake-dt*14);
-  if(state==='gag'){gagUpdate(dt);updParts(dt);if(gagT>13.5){state='menu';gt=0;}}
+  if(state==='gag'&&gagGo){gagUpdate(dt);updParts(dt);if(gagT>13.5){state='menu';gt=0;}}
   else if(state==='quiz'){qT+=dt;revT+=dt;updFx(dt);}
   else if(state==='mg'){readInput();if(!paused)mgUpdate(dt);}
   else{updFx(dt);lockMsg=Math.max(0,lockMsg-dt);}
@@ -1175,7 +1175,7 @@ function render(){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#07060a';ctx.fill
   const sx=shake?rand(-shake,shake):0,sy=shake?rand(-shake,shake):0;
   ctx.setTransform(S,0,0,S,OX+sx*S,OY+sy*S);ctx.save();ctx.beginPath();ctx.rect(0,0,W,H);ctx.clip();ctx.imageSmoothingEnabled=false;
   hits=[];
-  if(state==='gag')drawGag();else if(state==='menu')drawMenu();else if(state==='quiz')drawQuiz();else if(state==='mg')mgDraw();else if(state==='final')drawFinal();else if(state==='arcade')drawArcade();else if(state==='videos')drawVideos();else if(state==='video')drawVideo();
+  if(state==='gag'){drawGag();if(!gagGo){ctx.fillStyle='rgba(8,6,12,.5)';ctx.fillRect(0,0,W,H);const pu=1+Math.sin(performance.now()/260)*.04;ctx.save();ctx.translate(240,135);ctx.scale(pu,pu);ctx.fillStyle='rgba(18,14,24,.93)';rr(-90,-20,180,40,12);ctx.fill();ctx.strokeStyle='#ffe27a';ctx.lineWidth=2;rr(-90,-20,180,40,12);ctx.stroke();txt(coarse||touchSeen?'TAP TO BEGIN':'CLICK OR PRESS SPACE',0,-3,coarse||touchSeen?15:11,'#fff','center',{w:'800'});txt('with sound',0,11,7,'#ffe9a8','center',{w:'800'});ctx.restore();}}else if(state==='menu')drawMenu();else if(state==='quiz')drawQuiz();else if(state==='mg')mgDraw();else if(state==='final')drawFinal();else if(state==='arcade')drawArcade();else if(state==='videos')drawVideos();else if(state==='video')drawVideo();
   if(state!=='gag')drawMute();if(homeOK())drawHome();
   ctx.restore();
   if(sel>=hits.length)sel=0;
@@ -1187,7 +1187,7 @@ function tapAt(x,y){audioOn();
   if(state!=='gag'&&Math.hypot(x-(W-14),y-11)<11){setMuted(!muted);return true;}
   if(homeOK()&&Math.hypot(x-(W-36),y-11)<11){goHome();return true;}
   if(paused){paused=false;return true;}
-  if(state==='gag'){state='menu';gt=0;parts=[];sfx('blip');return true;}
+  if(state==='gag'){if(!gagGo){gagGo=true;return true;}state='menu';gt=0;parts=[];sfx('blip');return true;}
   for(let i=hits.length-1;i>=0;i--){const h=hits[i];if(x>=h.x&&x<=h.x+h.w&&y>=h.y&&y<=h.y+h.h){sel=i;h.fn();return true;}}
   return false;}
 const toL=e=>({x:(e.clientX*DPR-OX)/S,y:(e.clientY*DPR-OY)/S});
@@ -1205,7 +1205,7 @@ addEventListener('keydown',e=>{if(e.key==='Alt')return;if(['ArrowUp','ArrowDown'
   if((e.key==='Escape'||e.key==='h'||e.key==='H'||e.key==='Home')&&homeOK()){goHome();return;}
   const go=e.key===' '||e.key==='Enter'||e.key==='Shift';
   if(paused){if(go)paused=false;return;}
-  if(state==='gag'){if(go||e.key==='Escape'){state='menu';gt=0;parts=[];}return;}
+  if(state==='gag'){if(!gagGo){if(go)gagGo=true;return;}if(go||e.key==='Escape'){state='menu';gt=0;parts=[];}return;}
   if(state==='mg'&&M&&M.phase==='play'){if(e.key===' '||e.key==='Shift'){actEdge=true;lastTap=null;}if(e.key==='p'||e.key==='P')paused=true;return;}
   kbd=true;
   if(state==='quiz'&&G&&G.pick==null){const q=Q[G.cur],k=e.key.toLowerCase();if(q[3]===0){const i='ynd'.indexOf(k);if(i>=0&&k.length===1){answer(i);return;}}const n=parseInt(e.key,10);if(n>=1&&n<=(q[3]===0?3:4)){answer(n-1);return;}}

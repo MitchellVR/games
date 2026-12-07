@@ -504,7 +504,7 @@ function hud(left,mid,right){ctx.fillStyle='rgba(10,8,14,.82)';ctx.fillRect(0,0,
 const homeOK=()=>state==='quiz'||state==='mg'||state==='final'||state==='arcade'||state==='videos'||state==='video';
 function goHome(){vidDream=null;if(G)save();M=null;fx=[];ptrs.clear();paused=false;state='menu';sel=0;gt=0;sfx('blip');}
 function drawHome(){const x=W-36,y=11;ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.moveTo(x-7,y);ctx.lineTo(x,y-6.5);ctx.lineTo(x+7,y);ctx.lineTo(x+4.6,y);ctx.lineTo(x+4.6,y+5.5);ctx.lineTo(x+1.4,y+5.5);ctx.lineTo(x+1.4,y+1.6);ctx.lineTo(x-1.4,y+1.6);ctx.lineTo(x-1.4,y+5.5);ctx.lineTo(x-4.6,y+5.5);ctx.lineTo(x-4.6,y);ctx.closePath();ctx.fill();}
-function drawMute(){const x=W-14,y=11;{const off=muted,wait=!AC||AC.state!=='running';if(off||wait){const lb=off?'SOUND OFF':(coarse?'TAP FOR SOUND':'CLICK FOR SOUND'),hm=homeOK()?22:0;ctx.fillStyle=off?'rgba(160,30,40,.92)':'rgba(18,14,24,.8)';rr(x-12-hm-66,y-6,62,12,6);ctx.fill();txt(lb,x-12-hm-35,y+.5,6.5,'#fff','center',{w:'800'});}}ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.moveTo(x-6,y-2);ctx.lineTo(x-3,y-2);ctx.lineTo(x+1,y-5);ctx.lineTo(x+1,y+5);ctx.lineTo(x-3,y+2);ctx.lineTo(x-6,y+2);ctx.closePath();ctx.fill();ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=1.1;if(muted){ctx.beginPath();ctx.moveTo(x+3,y-3);ctx.lineTo(x+7,y+3);ctx.moveTo(x+7,y-3);ctx.lineTo(x+3,y+3);ctx.stroke();}else{ctx.beginPath();ctx.arc(x+2,y,3.4,-.8,.8);ctx.stroke();}}
+function drawMute(){const x=W-14,y=11;{const off=muted,wait=!AC||AC.state!=='running';if(off||wait){const lb=off?'SOUND OFF':(coarse?'TAP FOR SOUND':'CLICK FOR SOUND'),hm=homeOK()?22:0;ctx.fillStyle=off?'rgba(160,30,40,.92)':'rgba(18,14,24,.8)';rr(W-68,24,64,12,6);ctx.fill();txt(lb,W-36,30.5,6.5,'#fff','center',{w:'800'});}}ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.moveTo(x-6,y-2);ctx.lineTo(x-3,y-2);ctx.lineTo(x+1,y-5);ctx.lineTo(x+1,y+5);ctx.lineTo(x-3,y+2);ctx.lineTo(x-6,y+2);ctx.closePath();ctx.fill();ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=1.1;if(muted){ctx.beginPath();ctx.moveTo(x+3,y-3);ctx.lineTo(x+7,y+3);ctx.moveTo(x+7,y-3);ctx.lineTo(x+3,y+3);ctx.stroke();}else{ctx.beginPath();ctx.arc(x+2,y,3.4,-.8,.8);ctx.stroke();}}
 
 // ---------- run state ----------
 let menuIn0=-1e9,gagGo=true,gagSnd=false,state='gag',G=LS.get('craniac_save',null),best=0,paused=false,gt=0,FIN=null,M=null,won=LS.get('craniac_won',0)|0,lockMsg=0,lockTaps=0,tea0=0,teaLast=null;
@@ -821,14 +821,14 @@ MG.dunk=function(level){
 
 // ----- Biretta Toss -----
 MG.biretta=function(level){
-  const GY=238,X0=66,Y0=178,GR=430,CAST=[BEARDED,STACHE,DUNKEE];
+  const GY=238,X0=66,Y0=178,GR=430,CAST=[BEARDED,STACHE,DUNKEE,REDHEAD].concat(hatWon?[]:[LAWYER]);
   const m={name:'BIRETTA TOSS',hint:'Watch the power bar and the dotted arc. '+(coarse?'Press TOSS':'Press Shift or Space')+' to land a biretta on a passing head.',pad:null,actLabel:'TOSS',hats:12,score:0,t:0,fl:[],walk:[],streak:0,over:false,endT:0,pw:0,landed:0,arm:0};
   const vel=p=>({vx:120+p*200,vy:-(215+p*85)});
-  function spawn(){const dir=Math.random()<.5?1:-1;const bp=!m.bish&&m.hats<9&&m.hats>1&&Math.random()<.3;if(bp)m.bish=true;return{sp:bp?BISHOP:pick(CAST),dir,x:dir>0?130:480,v:rand(20,34)*(1+level*.25),s:rand(1,1.18),hat:false,seed:rand(0,9),joy:0};}
+  function spawn(skip){const dir=Math.random()<.5?1:-1;const free=CAST.filter(c=>!m.walk.some(w=>w!==skip&&w.sp===c));return{sp:pick(free.length?free:CAST),dir,x:dir>0?130:480,v:rand(20,34)*(1+level*.25),s:rand(1,1.18),hat:false,seed:rand(0,9),joy:0};}
   for(let i=0;i<3;i++){const w=spawn();w.x=200+i*100;m.walk.push(w);}
   m.update=dt=>{m.t+=dt;m.arm=Math.max(0,m.arm-dt*3);m.pw=.5-.5*Math.cos(m.t*(1.1+level*.12));
     if(inp.act&&m.hats>0){m.hats--;const v=vel(m.pw);m.fl.push({x:X0,y:Y0,vx:v.vx,vy:v.vy,rot:0});m.arm=1;sfx('whoosh');}
-    m.walk.forEach((w,i)=>{w.x+=w.dir*w.v*dt;if(w.hat){w.joy+=dt;if(w.joy>2.6||w.x<110||w.x>500){m.walk[i]=spawn();}}else{if(w.x>462)w.dir=-1;if(w.x<150)w.dir=1;}});
+    m.walk.forEach((w,i)=>{w.x+=w.dir*w.v*dt;if(w.hat){w.joy+=dt;if(w.joy>2.6||w.x<110||w.x>500){m.walk[i]=spawn(w);}}else{if(w.x>462)w.dir=-1;if(w.x<150)w.dir=1;}});
     for(const f of m.fl){f.vy+=GR*dt;f.x+=f.vx*dt;f.y+=f.vy*dt;f.rot+=dt*9;
       if(f.vy>0)for(const w of m.walk){if(w.hat)continue;const hy=GY-62*w.s;if(Math.abs(f.x-w.x)<12*w.s&&f.y>=hy-5&&f.y<=hy+10){w.hat=true;w.joy=0;m.streak++;m.landed++;const pts=(w.sp===BISHOP?300:100)+25*Math.min(m.streak-1,4);m.score+=pts;fxText('+'+pts+'  '+(w.sp===BISHOP?'the Bishop!':w.sp.short),w.x,hy-18,m.streak>2?'#ffe27a':'#7dffb0',10);fxStars(w.x,hy,8);sfx('ding');f.dead=true;break;}}
       if(!f.dead&&f.y>GY){f.dead=true;m.streak=0;fxPuff(f.x,GY,7);sfx('puff');}}

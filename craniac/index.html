@@ -570,7 +570,44 @@ function vidClass(t){
   if(say){const P={B:[bx,206-1.5*70],C:[296,146],L:[434,146],T:[364,150],H:[456,112],E:[398,112]}[who],w=Math.min(190,say[3].length*5.2+16),lines=wrap(say[3],w-12,8),h=lines.length*10+8,x=clamp(P[0]-w/2,6,W-w-6),y=Math.max(4,P[1]-h-4);
     ctx.fillStyle='#fffdf4';rr(x,y,w,h,6);ctx.fill();ctx.strokeStyle='#2a1a10';ctx.lineWidth=1.2;rr(x,y,w,h,6);ctx.stroke();ctx.fillStyle='#fffdf4';ctx.beginPath();ctx.moveTo(P[0]-4,y+h-1);ctx.lineTo(P[0],y+h+6);ctx.lineTo(P[0]+4,y+h-1);ctx.fill();lines.forEach((l,i)=>txt(l,x+w/2,y+9+i*10,8,'#2a1a10','center',{w:'800'}));}
   return 27;}
-const VIDS=[{n:'CANON LAW 101',d:'The Bishop teaches a class.',need:5000,draw:vidClass},{n:'THE RECTORY TALENT SHOW',d:'Coming soon',need:15000},{n:"THE CANON LAWYER'S DAY OFF",d:'Coming soon',need:30000}];
+function vidPope(t){
+  const g=ctx.createLinearGradient(0,0,0,150);g.addColorStop(0,'#8fc4ee');g.addColorStop(1,'#dff0fb');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='rgba(255,255,255,.85)';for(const c of[[70,30],[330,22],[430,48]]){ell(c[0]+Math.sin(t*.2+c[0])*4,c[1],22,7);ctx.fill();ell(c[0]+12,c[1]-5,13,6);ctx.fill();}
+  // Rome: St. Peter's behind a terrace
+  const sx=240,sy=150;ctx.fillStyle='#d9c9a6';ctx.fillRect(sx-150,sy-44,300,44);ctx.fillStyle='#cdbb95';ctx.fillRect(sx-150,sy-50,300,7);
+  ctx.fillStyle='#b9a47c';for(let i=0;i<13;i++)ctx.fillRect(sx-140+i*23,sy-40,5,40);ctx.fillStyle='#6b5a44';for(let i=0;i<12;i++){rr(sx-131+i*23,sy-30,10,30,5);ctx.fill();}
+  ctx.fillStyle='#d9c9a6';ctx.beginPath();ctx.moveTo(sx-46,sy-50);ctx.lineTo(sx,sy-66);ctx.lineTo(sx+46,sy-50);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#c4b28c';ctx.fillRect(sx-40,sy-84,80,36);ctx.fillStyle='#a9bfc9';ctx.beginPath();ctx.ellipse(sx,sy-84,38,46,0,Math.PI,0);ctx.fill();ctx.strokeStyle='#8fa6b1';ctx.lineWidth=1;for(const k of[-.7,-.35,0,.35,.7]){ctx.beginPath();ctx.moveTo(sx+k*38,sy-84);ctx.quadraticCurveTo(sx+k*22,sy-120,sx,sy-130);ctx.stroke();}
+  ctx.fillStyle='#c4b28c';ctx.fillRect(sx-6,sy-142,12,13);ctx.fillStyle='#a9bfc9';circ(sx,sy-143,5);ctx.fill();ctx.fillStyle='#8a6a44';ctx.fillRect(sx-.8,sy-156,1.6,9);ctx.fillRect(sx-3.5,sy-153,7,1.6);
+  for(const d of[-1,1]){ctx.fillStyle='#c4b28c';ctx.fillRect(sx+d*96-9,sy-66,18,18);ctx.fillStyle='#a9bfc9';ctx.beginPath();ctx.ellipse(sx+d*96,sy-66,10,12,0,Math.PI,0);ctx.fill();}
+  ctx.fillStyle='#cdbb95';for(const d of[-1,1])for(let i=0;i<5;i++)ctx.fillRect(sx+d*(160+i*18)-3,sy-26,6,26);ctx.fillRect(0,sy-30,84,5);ctx.fillRect(W-84,sy-30,84,5);
+  ctx.fillStyle='#6f8f5a';for(const x of[18,58,424,462]){ell(x,sy-8,7,22);ctx.fill();}
+  // terrace
+  ctx.fillStyle='#e6dccb';ctx.fillRect(0,sy,W,H-sy);ctx.fillStyle='rgba(0,0,0,.06)';for(let i=0;i<8;i++){ctx.fillRect(0,sy+14+i*i*2.4,W,1);}
+  ctx.fillStyle='#f4eee2';ctx.fillRect(0,sy-6,W,6);ctx.fillStyle='#d6cab4';for(let i=0;i<25;i++){rr(i*20+6,sy,8,13,3);ctx.fill();}ctx.fillStyle='#f4eee2';ctx.fillRect(0,sy+12,W,4);
+  for(let i=0;i<24;i++){const x=i*20+4,y=6+Math.sin(i*.55)*4+Math.sin(t*2+i)*1;ctx.fillStyle=i%2?'#fff':'#f2cf3b';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+12,y);ctx.lineTo(x+6,y+11);ctx.closePath();ctx.fill();}
+  const SAY=[[1,4,0,'Holy Father, greetings from St. Somewhere!'],[4.4,7,1,'He waved at ME!'],[7.4,10.4,2,'Would you sign my Code of Canon Law?'],[10.8,13.4,5,'Smile, everybody!'],[13.8,16.6,6,'Tea, Your Holiness?'],[17,20,3,'I wrote you a song!'],[20.4,24,1,'Best. Day. Ever.']];
+  const say=SAY.find(a=>t>=a[0]&&t<a[1]),who=say?say[2]:-1,fin=t>20.4;
+  const C=[[BISHOP,{hat:'zucchetto'}],[CRANE,{}],[LAWYER,{hat:LH()}],[DUNKEE,{}],[BEARDED,{}],[STACHE,{}],[REDHEAD,{}]],X=[30,82,136,190,334,386,440],Y=[206,210,204,200,200,206,210];
+  const P=i=>fin?'cheer':i===who?(i===2?'book':i===5?'phone':i===3?'strum':i===6?'hold':'cheer'):i===3?'strum':i===2?'book':(Math.floor(t/2.2+i)%3===0?'cheer':'idle');
+  C.forEach((c,i)=>{const hop=(fin||i===1)?Math.abs(Math.sin(t*6+i))*3:0;person(X[i],Y[i]-hop,c[0],Object.assign({s:1.2,t:t+i,pose:P(i),face:i===who||fin||i===1?'happy':'smile'},c[1]));});
+  if(Math.random()<.2)fxStars(rand(30,450),rand(100,170),1);
+  // speech
+  if(say){const px=X[who],py=Y[who]-(who===2?92:80),w=Math.min(170,say[3].length*5.2+16),lines=wrap(say[3],w-12,8),h=lines.length*10+8,x=clamp(px-w/2,6,W-w-6),y=Math.max(30,py-h-4);
+    ctx.fillStyle='#fffdf4';rr(x,y,w,h,6);ctx.fill();ctx.strokeStyle='#2a1a10';ctx.lineWidth=1.2;rr(x,y,w,h,6);ctx.stroke();ctx.fillStyle='#fffdf4';ctx.beginPath();ctx.moveTo(px-4,y+h-1);ctx.lineTo(px,y+h+6);ctx.lineTo(px+4,y+h-1);ctx.fill();lines.forEach((l,i)=>txt(l,x+w/2,y+9+i*10,8,'#2a1a10','center',{w:'800'}));}
+  // the Holy Father, seen from behind
+  const bx=262+Math.sin(t*.5)*5,by=Math.sin(t*1.6)*1.2,wv=Math.sin(t*4)*.22,ol='#cfc6b2';ctx.save();ctx.translate(bx,by);
+  ctx.fillStyle='rgba(0,0,0,.12)';ell(0,268,80,6);ctx.fill();
+  ctx.fillStyle='#fbfaf5';ctx.strokeStyle=ol;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-62,275);ctx.lineTo(-56,246);ctx.quadraticCurveTo(-50,226,-18,222);ctx.lineTo(18,222);ctx.quadraticCurveTo(50,226,56,246);ctx.lineTo(62,275);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.moveTo(-58,262);ctx.quadraticCurveTo(0,274,58,262);ctx.stroke();
+  // right arm raised (his right is the viewer's right from behind)
+  ctx.save();ctx.translate(48,240);ctx.rotate(-.12+wv);ctx.strokeStyle=ol;ctx.lineWidth=23;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(8,-46);ctx.stroke();ctx.strokeStyle='#fbfaf5';ctx.lineWidth=20;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(8,-46);ctx.stroke();ctx.fillStyle='#eec3a6';circ(10,-60,10);ctx.fill();for(let f=0;f<4;f++){ell(3+f*4.6,-70-(f===1||f===2?2:0),2.1,6);ctx.fill();}ctx.restore();
+  ctx.fillStyle='#e2b598';ctx.fillRect(-9,208,18,16);ctx.fillStyle='#fff';ctx.fillRect(-11,216,22,7);
+  ctx.fillStyle='#eec3a6';ell(-29,190,5,8);ctx.fill();ell(29,190,5,8);ctx.fill();ctx.fillStyle='#e9e7e2';circ(0,186,28);ctx.fill();ctx.fillStyle='#eec3a6';ctx.beginPath();ctx.arc(0,186,28,Math.PI*.3,Math.PI*.7);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#fff';ctx.strokeStyle=ol;ctx.lineWidth=1.2;ctx.beginPath();ctx.ellipse(0,170,21,13,0,Math.PI,0);ctx.quadraticCurveTo(0,177,-21,170);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle=ol;circ(0,157.5,1.6);ctx.fill();
+  ctx.restore();
+  return 24;}
+const VIDS=[{n:'CANON LAW 101',d:'The Bishop teaches a class.',need:5000,draw:vidClass},{n:'THE PAPAL VISIT',d:'The priests of St. Somewhere go to Rome.',need:15000,draw:vidPope},{n:'THE RECTORY TALENT SHOW',d:'Coming soon',need:30000}];
 function drawVideos(){ctx.drawImage(BG.shop,0,0);ctx.fillStyle='rgba(8,6,12,.72)';ctx.fillRect(0,0,W,H);vidNew=false;const vp=vidPts();
   txt('VIDEOS',240,26,22,'#fff','center',{f:HEAVY,w:'400',stroke:'#2a1a10',sw:5});txt('Every mini-game point you ever score adds up here.  Your total: '+vp,240,46,8,'#d8d2c6');
   VIDS.forEach((v,i)=>{const y=60+i*54,open=vp>=v.need&&v.draw;btn(60,y,360,46,'',()=>{if(open){sfx('blip');VID=i;state='video';gt=0;sel=0;}else sfx('puff');},{r:10,line:open?'#ffe27a':undefined,bg:open?'rgba(18,14,24,.93)':'rgba(40,36,46,.85)'});
@@ -586,7 +623,7 @@ function drawVideo(){const len=VIDS[VID].draw(gt),back=()=>{sfx('blip');state='v
 // ---------- quiz ----------
 function drawQuiz(){const ST=SETS[SET];ctx.drawImage(BG[ST.bg],0,0);const q=Q[G.cur],picked=G.pick!=null,ok=picked&&G.pick===q[4];
   if(ST.seat){const wr=G.asked-G.right,L=wr<1?0:wr<3?1:wr<5?2:wr<8?3:4;
-    const lim=picked&&BLIM.has(q[0]);person(62,214,ST.host,{s:2,t:gt,pose:picked?(lim?(ok?'idle':'sad'):ok?'cheer':'panic'):L>3?'sad':'idle',face:picked?(lim?(Math.floor(gt/1.6)%2?'sad':'flat'):ok?'happy':'shock'):['smile','flat','nervous','nervous','shock'][L],hat:'zucchetto',sweat:L,tilt:lim?.09:0});
+    const lim=picked&&BLIM.has(q[0])&&!(ok&&G.bish);person(62,214,ST.host,{s:2,t:gt,pose:picked?(lim?(ok?'idle':'sad'):ok?'cheer':'panic'):L>3?'sad':'idle',face:picked?(lim?(Math.floor(gt/1.6)%2?'sad':'flat'):ok?'happy':'shock'):['smile','flat','nervous','nervous','shock'][L],hat:'zucchetto',sweat:L,tilt:lim?.09:0});
     if(lim)txt(BLINES[q[0]%BLINES.length],62,224,7.5,'#ffd9ee','center',{w:'800',stroke:'#1b1420',sw:3});
     if(L>0&&!picked&&!lim)txt(['','Is it warm in here?','A bit warm in here.','Somebody open a window!','Call the canon lawyer!'][L],62,224,7,'#ffd9ee','center',{w:'800',stroke:'#1b1420',sw:3});}
   else person(62,214,ST.host,{s:ST.host===LAWYER?1.75:2,t:gt,pose:picked?(ok?'cheer':'idle'):'book',face:picked?(ok?'happy':'flat'):'smile',hat:ST.host===LAWYER?LH():undefined});
@@ -608,7 +645,7 @@ function drawQuiz(){const ST=SETS[SET];ctx.drawImage(BG[ST.bg],0,0);const q=Q[G.
     if(ok)txt('CORRECT   +'+G.last+(G.bish?'   five in a row!':''),140,128,12,'#7dffb0','left',{w:'800'});else{txt('NOT QUITE',140,128,12,'#ff8a7a','left',{w:'800'});}
     const al=wrap('Answer: '+ans,316,10);al.forEach((l,i)=>txt(l,140,144+i*12,10,'#ffe9a8','left',{w:'800'}));
     const y0=146+al.length*12,wl=wrap(q[5],316,10);wl.forEach((l,i)=>txt(l,140,y0+6+i*12.5,10,'#f4efe6','left'));
-    if(ok&&G.bish){const k=clamp(revT/.5,0,1),e=1-(1-k)*(1-k);person(500-64*e,238,BISHOP,{s:1.25,t:gt,pose:'cheer',face:'happy',hat:'zucchetto'});if(k>=1){ctx.fillStyle='#b0277f';rr(290,214,112,16,8);ctx.fill();txt('THE BISHOP IS PLEASED',346,222.5,8,'#fff','center',{w:'800'});if(Math.random()<.15)fxStars(rand(410,460),rand(150,200),2);}}
+    if(ok&&G.bish){const k=clamp(revT/.5,0,1),e=1-(1-k)*(1-k);if(!ST.seat)person(500-64*e,238,BISHOP,{s:1.25,t:gt,pose:'cheer',face:'happy',hat:'zucchetto'});if(k>=1){ctx.fillStyle='#b0277f';rr(290,214,112,16,8);ctx.fill();txt('THE BISHOP IS PLEASED',346,222.5,8,'#fff','center',{w:'800'});if(Math.random()<.15)fxStars(rand(410,460),rand(150,200),2);}}
     hits.push({x:0,y:22,w:W,h:H-22,fn:cont});
     if(revT>.5&&Math.floor(gt*2.5)%2===0)txt(touchSeen?'TAP TO CONTINUE':'SPACE TO CONTINUE',298,250,10,'#e9c46a','center',{w:'800',stroke:'#1b1420',sw:3});
   }

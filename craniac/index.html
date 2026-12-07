@@ -335,7 +335,7 @@ const SETS=[{name:'THE CODE',host:LAWYER,hostName:'THE CANON LAWYER',pill:'#1f8a
 const sk=(b,s=SET)=>b+(s?'_s'+(s+1):'');
 let hatWon=LS.get('craniac_hat',false);const LH=()=>hatWon?'biretta':undefined;
 const YND=['Yes','No','It depends'];
-const RANKS=[[0,'Parishioner'],[1200,'Notary'],[2500,'Advocate'],[4000,'Defender of the Bond'],[5500,'Judicial Vicar']],TOPNEED=28;
+const RANKS=[[0,'Parishioner'],[1200,'Notary'],[2500,'Advocate'],[4000,'Defender of the Bond'],[5500,'Judicial Vicar']],TOPNEED=28,OPENNEED=24;
 const rankOf=(s,top)=>{if(top)return 'Craniac';let r=RANKS[0][1];for(const [n,name] of RANKS)if(s>=n)r=name;return r;};
 const ROUNDS=6,PER=5;
 
@@ -470,7 +470,7 @@ function drawHome(){const x=W-36,y=11;ctx.fillStyle='rgba(255,255,255,.85)';ctx.
 function drawMute(){const x=W-14,y=11;ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.moveTo(x-6,y-2);ctx.lineTo(x-3,y-2);ctx.lineTo(x+1,y-5);ctx.lineTo(x+1,y+5);ctx.lineTo(x-3,y+2);ctx.lineTo(x-6,y+2);ctx.closePath();ctx.fill();ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=1.1;if(muted){ctx.beginPath();ctx.moveTo(x+3,y-3);ctx.lineTo(x+7,y+3);ctx.moveTo(x+7,y-3);ctx.lineTo(x+3,y+3);ctx.stroke();}else{ctx.beginPath();ctx.arc(x+2,y,3.4,-.8,.8);ctx.stroke();}}
 
 // ---------- run state ----------
-let state='gag',G=LS.get('craniac_save',null),best=0,paused=false,gt=0,FIN=null,M=null,won=Math.max(LS.get('craniac_won',0)|0,hatWon?1:0),lockMsg=0,lockTaps=0;
+let state='gag',G=LS.get('craniac_save',null),best=0,paused=false,gt=0,FIN=null,M=null,won=LS.get('craniac_won',0)|0,lockMsg=0,lockTaps=0;
 function setSet(s){s=clamp(s|0,0,QS.length-1);SET=s;Q=QS[s];best=LS.get(sk('craniac_best'),0);LS.set('craniac_set',s);}
 setSet(G&&G.set!=null?G.set:Math.min(LS.get('craniac_set',0)|0,won));
 function deckDraw(){let d=LS.get(sk('craniac_deck'),[]);if(!Array.isArray(d)||!d.length){d=Q.map((_,i)=>i);for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]];}}let i=d.pop();if(!(i>=0&&i<Q.length))i=0;LS.set(sk('craniac_deck'),d);return i;}
@@ -483,7 +483,7 @@ function answer(i){if(!G||G.pick!=null)return;const q=Q[G.cur];G.pick=i;G.asked+
 function cont(){if(!G||G.pick==null||revT<.35)return;G.pick=null;G.qi++;sel=0;qT=0;
   if(G.qi>=PER){G.qi=0;G.round++;if(G.round>=ROUNDS){finish();return;}G.stage='mg';save();enterRun();return;}
   G.cur=deckDraw();save();sfx('blip');}
-function finish(){if(G.right>=TOPNEED)LS.set(sk('craniac_top'),true);FIN={top:G.right>=TOPNEED,set:SET,score:G.score,right:G.right,asked:G.asked,isBest:G.score>best,win:G.score>=2500,first:G.score>=2500&&!hatWon,open:G.score>=2500&&won===SET&&SET+1<QS.length?SET+1:0};if(G.score>=2500&&won<SET+1){won=SET+1;LS.set('craniac_won',won);}if(G.score>best){best=G.score;LS.set(sk('craniac_best'),best);}G=null;LS.del('craniac_save');state='final';gt=0;sfx('ta');}
+function finish(){if(G.right>=TOPNEED)LS.set(sk('craniac_top'),true);FIN={top:G.right>=TOPNEED,set:SET,score:G.score,right:G.right,asked:G.asked,isBest:G.score>best,win:G.score>=2500,first:G.score>=2500&&!hatWon,open:G.right>=OPENNEED&&won===SET&&SET+1<QS.length?SET+1:0,need:G.right<OPENNEED&&won===SET&&SET+1<QS.length?SET+2:0};if(G.right>=OPENNEED&&won<SET+1){won=SET+1;LS.set('craniac_won',won);}if(G.score>best){best=G.score;LS.set(sk('craniac_best'),best);}G=null;LS.del('craniac_save');state='final';gt=0;sfx('ta');}
 
 // ---------- menu ----------
 function drawMenu(){ctx.drawImage(BG.shop,0,0);const chs='CRANIAC'.split(''),xs=layout(chs);ctx.save();rr(SLAB.x,SLAB.y,SLAB.w,SLAB.h,0);ctx.clip();chs.forEach((c,i)=>carve(c,xs[i],LY));ctx.restore();
@@ -492,7 +492,7 @@ function drawMenu(){ctx.drawImage(BG.shop,0,0);const chs='CRANIAC'.split(''),xs=
   if(G){btn(112,176,124,26,'CONTINUE',()=>{sfx('blip');enterRun();},{size:13,line:'#ffe27a'});btn(244,176,124,26,'NEW GAME',()=>{sfx('blip');newRun();},{size:13});}
   else btn(165,176,150,26,'PLAY',()=>{sfx('blip');newRun();},{size:14,line:'#ffe27a'});
   SETS.forEach((s,i)=>{const x=68+i*116,open=i<=won,on=i===SET;btn(x,209,112,17,open?'SET '+(i+1)+'  '+s.name:'SET '+(i+1)+'  LOCKED',()=>{if(open){lockTaps=0;sfx('blip');setSet(i);}else{lockTaps++;lockMsg=2.5;sfx('puff');if(lockTaps>=5){won=Math.max(won,i);LS.set('craniac_won',won);lockTaps=0;lockMsg=0;sfx('ding');setSet(i);}}},{size:6.5,r:8,bg:on?s.pill:open?'rgba(18,14,24,.93)':'rgba(40,36,46,.8)',col:open?'#fff':'#8d8798',line:on?'#ffe27a':undefined});});
-  if(lockMsg>0)txt('Reach Advocate (2500) in the set before it to open this one',240,236,8,'#ffb0a4','center',{w:'800',stroke:'#1b1420',sw:3});
+  if(lockMsg>0)txt('Get '+OPENNEED+' of 30 right in the set before it to open this one',240,236,8,'#ffb0a4','center',{w:'800',stroke:'#1b1420',sw:3});
   else txt('Best in Set '+(SET+1)+': '+best+'  ·  '+rankOf(best,LS.get(sk('craniac_top'),false)),240,236,9,'#ffe9a8','center',{w:'800',stroke:'#1b1420',sw:3});
 }
 
@@ -533,7 +533,7 @@ function drawFinal(){ctx.drawImage(BG[SETS[FIN.set||0].bg],0,0);const top=FIN.to
   txt(FIN.score+' points',268,132,14,'#7dffb0','center',{w:'800'});txt(FIN.right+' of '+FIN.asked+' questions right',268,150,10,'#f4efe6');
   txt(FIN.isBest?'A new best score!':'Best: '+best,268,168,10,'#ffe9a8','center',{w:'800'});
   ctx.fillStyle=FIN.score>=2500?'#b0277f':'#1f8a4c';circ(378,196,13);ctx.fill();ctx.fillStyle=FIN.score>=2500?'#d94aa6':'#57c98a';circ(378,196,9);ctx.fill();txt('+',378,196.5,12,'#fff','center',{w:'800'});
-  {const ex=FIN.open?'Set '+(FIN.open+1)+', '+SETS[FIN.open].name+', is now open!':FIN.first&&!top?'And with it, the biretta.':'';if(ex)txt(ex,268,184,8,'#ffe9a8','center',{w:'800'});txt(top?'Baby Jesus loves canon law.':TOPNEED+' of 30 right earns the title of Craniac.',250,200,8,top?'#ffe9a8':'#d8d2c6');}
+  {const ex=FIN.open?'Set '+(FIN.open+1)+', '+SETS[FIN.open].name+', is now open!':FIN.need?OPENNEED+' of 30 right opens Set '+FIN.need+'.':FIN.first&&!top?'And with it, the biretta.':'';if(ex)txt(ex,268,184,8,'#ffe9a8','center',{w:'800'});txt(top?'Baby Jesus loves canon law.':TOPNEED+' of 30 right earns the title of Craniac.',250,200,8,top?'#ffe9a8':'#d8d2c6');}
   if(gt>1.2&&Math.floor(gt*2.5)%2===0)txt(touchSeen?'TAP TO CONTINUE':'SPACE TO CONTINUE',268,220,9,'#e9c46a','center',{w:'800'});
   hits.push({x:0,y:0,w:W,h:H,fn:()=>{if(gt>1.2){state='menu';sel=0;}}});
   btn(168,238,200,20,'READ THE CODE OF CANON LAW  ›',()=>{sfx('blip');try{const w=window.open('https://www.vatican.va/archive/cod-iuris-canonici/cic_index_en.html','_blank','noopener');if(!w&&w!==null)location.href='https://www.vatican.va/archive/cod-iuris-canonici/cic_index_en.html';}catch(e){}},{size:8.5,line:'#e9c46a'});

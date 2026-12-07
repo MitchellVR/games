@@ -529,6 +529,7 @@ function drawFinal(){ctx.drawImage(BG[SETS[FIN.set||0].bg],0,0);const top=FIN.to
   {const ex=FIN.open?'Set '+(FIN.open+1)+', '+SETS[FIN.open].name+', is now open!':FIN.first&&!top?'And with it, the biretta.':'';if(ex)txt(ex,268,184,8,'#ffe9a8','center',{w:'800'});txt(top?'Baby Jesus loves canon law.':TOPNEED+' of 30 right earns the title of Craniac.',250,200,8,top?'#ffe9a8':'#d8d2c6');}
   if(gt>1.2&&Math.floor(gt*2.5)%2===0)txt(touchSeen?'TAP TO CONTINUE':'SPACE TO CONTINUE',268,220,9,'#e9c46a','center',{w:'800'});
   hits.push({x:0,y:0,w:W,h:H,fn:()=>{if(gt>1.2){state='menu';sel=0;}}});
+  btn(168,238,200,20,'READ THE CODE OF CANON LAW  ›',()=>{sfx('blip');try{const w=window.open('https://www.vatican.va/archive/cod-iuris-canonici/cic_index_en.html','_blank','noopener');if(!w&&w!==null)location.href='https://www.vatican.va/archive/cod-iuris-canonici/cic_index_en.html';}catch(e){}},{size:8.5,line:'#e9c46a'});
   if(top&&Math.random()<.2)fxStars(rand(130,410),rand(40,220),3);drawFx();
 }
 

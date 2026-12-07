@@ -481,7 +481,7 @@ function btn(x,y,w,h,label,fn,o={}){const i=hits.length;hits.push({x,y,w,h,fn});
   const size=o.size||12,lines=wrap(label,w-14,size),lh=size+2;lines.forEach((l,k)=>txt(l,x+w/2,y+h/2+(k-(lines.length-1)/2)*lh+.5,size,o.col||'#fff','center',{w:'800'}));}
 function panel(x,y,w,h,line='rgba(240,225,190,.85)'){ctx.fillStyle='rgba(12,10,20,.93)';rr(x,y,w,h,10);ctx.fill();ctx.strokeStyle=line;ctx.lineWidth=1.4;rr(x,y,w,h,10);ctx.stroke();}
 function hud(left,mid,right){ctx.fillStyle='rgba(10,8,14,.82)';ctx.fillRect(0,0,W,22);ctx.fillStyle='rgba(233,196,106,.5)';ctx.fillRect(0,22,W,1);txt(left,10,11.5,10,'#e9c46a','left',{w:'800'});if(mid)txt(mid,240,11.5,10,'#fff','center',{w:'800'});txt(right,W-50,11.5,10,'#7dffb0','right',{w:'800'});}
-const homeOK=()=>state==='quiz'||state==='mg'||state==='final';
+const homeOK=()=>state==='quiz'||state==='mg'||state==='final'||state==='arcade';
 function goHome(){if(G)save();M=null;fx=[];ptrs.clear();paused=false;state='menu';sel=0;gt=0;sfx('blip');}
 function drawHome(){const x=W-36,y=11;ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.moveTo(x-7,y);ctx.lineTo(x,y-6.5);ctx.lineTo(x+7,y);ctx.lineTo(x+4.6,y);ctx.lineTo(x+4.6,y+5.5);ctx.lineTo(x+1.4,y+5.5);ctx.lineTo(x+1.4,y+1.6);ctx.lineTo(x-1.4,y+1.6);ctx.lineTo(x-1.4,y+5.5);ctx.lineTo(x-4.6,y+5.5);ctx.lineTo(x-4.6,y);ctx.closePath();ctx.fill();}
 function drawMute(){const x=W-14,y=11;ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.moveTo(x-6,y-2);ctx.lineTo(x-3,y-2);ctx.lineTo(x+1,y-5);ctx.lineTo(x+1,y+5);ctx.lineTo(x-3,y+2);ctx.lineTo(x-6,y+2);ctx.closePath();ctx.fill();ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=1.1;if(muted){ctx.beginPath();ctx.moveTo(x+3,y-3);ctx.lineTo(x+7,y+3);ctx.moveTo(x+7,y-3);ctx.lineTo(x+3,y+3);ctx.stroke();}else{ctx.beginPath();ctx.arc(x+2,y,3.4,-.8,.8);ctx.stroke();}}
@@ -503,6 +503,12 @@ function cont(){if(!G||G.pick==null||revT<.35)return;G.pick=null;G.qi++;sel=0;qT
 function finish(){if(G.right>=TOPNEED)LS.set(sk('craniac_top'),true);FIN={top:G.right>=TOPNEED,set:SET,score:G.score,right:G.right,asked:G.asked,isBest:G.score>best,win:G.score>=2500,first:G.score>=2500&&!hatWon,open:G.right>=OPENNEED&&won===SET&&SET+1<QS.length?SET+1:0,need:G.right<OPENNEED&&won===SET&&SET+1<QS.length?SET+2:0};if(G.right>=OPENNEED&&won<SET+1){won=SET+1;LS.set('craniac_won',won);}if(G.score>best){best=G.score;LS.set(sk('craniac_best'),best);}G=null;LS.del('craniac_save');state='final';gt=0;sfx('ta');}
 
 // ---------- menu ----------
+let ARC=null;
+function drawArcade(){ctx.drawImage(BG.shop,0,0);ctx.fillStyle='rgba(8,6,12,.72)';ctx.fillRect(0,0,W,H);
+  if(!ARC)ARC=['dunk','biretta','decree','pageant','whack','stamp','cannon','rally','filing'].filter(k=>MG[k]).map(k=>({k,name:MG[k](0).name}));
+  txt('MINI-GAMES',240,26,22,'#fff','center',{f:HEAVY,w:'400',stroke:'#2a1a10',sw:5});txt('Pick one to play on its own. Scores here are for practice and do not count toward a run.',240,46,8,'#d8d2c6');
+  ARC.forEach((a,i)=>{const x=34+(i%3)*140,y=58+Math.floor(i/3)*56,b=LS.get('craniac_best_'+a.k,0);btn(x,y,132,48,'',()=>{sfx('blip');startMG(a.k,0,true);},{r:10});txt(a.name,x+66,y+18,a.name.length>22?7:a.name.length>18?8:10,'#fff','center',{w:'800'});txt(b?'Best: '+b:'Not played yet',x+66,y+35,8,b?'#ffe9a8':'#8d8798','center',{w:'800'});});
+  btn(190,232,100,22,'BACK',()=>{sfx('blip');state='menu';sel=0;gt=0;},{size:11});}
 function drawMenu(){ctx.drawImage(BG.shop,0,0);const chs='CRANIAC'.split(''),xs=layout(chs);ctx.save();rr(SLAB.x,SLAB.y,SLAB.w,SLAB.h,0);ctx.clip();chs.forEach((c,i)=>carve(c,xs[i],LY));ctx.restore();
   txt('SO YOU WANT TO BE A CANON LAWYER?',240,156,11,'#3d3530','center',{w:'800'});
   if(teaLast==null||gt-teaLast>1||gt<teaLast)tea0=gt;teaLast=gt;const tt=gt-tea0-2.5,CY=FLOOR+4,has=tt>2.1,sip=has&&((tt-2.1)%5)>3.6;
@@ -510,8 +516,9 @@ function drawMenu(){ctx.drawImage(BG.shop,0,0);const chs='CRANIAC'.split(''),xs=
   if(tt>0&&tt<5){const rx=tt<1.8?-24+tt/1.8*44:tt<2.6?20:20-(tt-2.6)/2.4*50,back=tt>=2.6;ctx.save();ctx.translate(rx,CY);if(back)ctx.scale(-1,1);person(0,0,REDHEAD,{s:1.2,t:gt,pose:tt<1.8?'walk':back?'walk':'reach',face:'smile'});ctx.restore();if(tt<2.1)cup(rx+15,CY-(tt<1.8?30:46));}
   person(50,CY,CRANE,{s:1.2,t:gt,pose:sip?'toast':has?'hold':'idle',face:sip?'flat':has?'smile':'grin'});if(has)cup(sip?57:65,sip?CY-47:CY-33);
   person(438,FLOOR+4,LAWYER,{s:1.2,t:gt,pose:'book',face:'smile',hat:LH(),seed:2});
-  if(G){btn(112,176,124,26,'CONTINUE',()=>{sfx('blip');enterRun();},{size:13,line:'#ffe27a'});btn(244,176,124,26,'NEW GAME',()=>{sfx('blip');newRun();},{size:13});}
-  else btn(165,176,150,26,'PLAY',()=>{sfx('blip');newRun();},{size:14,line:'#ffe27a'});
+  const arc=()=>{sfx('blip');state='arcade';sel=0;gt=0;};
+  if(G){btn(80,176,104,26,'CONTINUE',()=>{sfx('blip');enterRun();},{size:12,line:'#ffe27a'});btn(188,176,104,26,'NEW GAME',()=>{sfx('blip');newRun();},{size:12});btn(296,176,104,26,'MINI-GAMES',arc,{size:11});}
+  else{btn(112,176,140,26,'PLAY',()=>{sfx('blip');newRun();},{size:14,line:'#ffe27a'});btn(258,176,110,26,'MINI-GAMES',arc,{size:11});}
   SETS.forEach((s,i)=>{const x=23+i*110,open=i<=won,on=i===SET;btn(x,209,104,17,open?'SET '+(i+1)+'  '+(s.chip||s.name):'SET '+(i+1)+'  LOCKED',()=>{if(open){lockTaps=0;sfx('blip');setSet(i);}else{lockTaps++;lockMsg=2.5;sfx('puff');if(lockTaps>=5){won=Math.max(won,i);LS.set('craniac_won',won);lockTaps=0;lockMsg=0;sfx('ding');setSet(i);}}},{size:6,r:8,bg:on?s.pill:open?'rgba(18,14,24,.93)':'rgba(40,36,46,.8)',col:open?'#fff':'#8d8798',line:on?'#ffe27a':undefined});});
   if(lockMsg>0)txt('Get '+OPENNEED+' of 30 right in the set before it to open this one',240,236,8,'#ffb0a4','center',{w:'800',stroke:'#1b1420',sw:3});
   else txt('Best in Set '+(SET+1)+': '+best+'  ·  '+rankOf(best,LS.get(sk('craniac_top'),false)),240,236,9,'#ffe9a8','center',{w:'800',stroke:'#1b1420',sw:3});
@@ -578,7 +585,7 @@ const SETMG=['rally','filing'];
 function mgOrder(){if(SET>0){const f=LS.get('craniac_mgq2',0)|0;LS.set('craniac_mgq2',1-f);return f?['filing','rally']:['rally','filing'];}let q=LS.get('craniac_mgq',[]);if(!Array.isArray(q))q=[];q=q.filter(k=>MGKEYS.includes(k));const out=[];while(out.length<Math.min(ROUNDS-1,MGKEYS.length)){if(!q.length){const a=MGKEYS.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}q=a.filter(k=>!out.includes(k)).concat(a.filter(k=>out.includes(k)));}out.push(q.shift());}LS.set('craniac_mgq',q);return out;}
 function startMG(key,level,practice){M=MG[key](level);M.key=key;M.practice=practice;M.phase='intro';M.pt=0;fx=[];ptrs.clear();state='mg';}
 function endMG(){const s=Math.max(0,Math.round(M.score));const pr=M.practice;const k='craniac_best_'+M.key;if(s>LS.get(k,0))LS.set(k,s);M=null;fx=[];
-  if(pr||!G){state='menu';sel=0;return;}G.score+=s;G.mg++;G.stage='quiz';G.cur=deckDraw();G.pick=null;save();enterRun();}
+  if(pr){state='arcade';sel=0;gt=0;return;}if(!G){state='menu';sel=0;return;}G.score+=s;G.mg++;G.stage='quiz';G.cur=deckDraw();G.pick=null;save();enterRun();}
 function biretta(x,y,rot,sc=1){ctx.save();ctx.translate(x,y);ctx.rotate(rot);ctx.scale(sc,sc);ctx.fillStyle='#17171c';rr(-8,-4,16,8,1.6);ctx.fill();ctx.fillStyle='#2b2b34';for(const k of[-5,0,5]){ctx.beginPath();ctx.moveTo(k-1.2,-4);ctx.quadraticCurveTo(k,-8,k+1.2,-4);ctx.fill();}ctx.fillStyle='#1f8a4c';circ(0,-8,2.2);ctx.fill();ctx.restore();}
 function scroll(x,y,rot,sc=1){ctx.save();ctx.translate(x,y);ctx.rotate(rot);ctx.scale(sc,sc);ctx.fillStyle='#f3ead2';rr(-7,-2.5,14,5,2);ctx.fill();ctx.fillStyle='#d9ceb0';ctx.fillRect(-7,-2.5,2,5);ctx.fillRect(5,-2.5,2,5);ctx.fillStyle='#c0392b';circ(0,0,2);ctx.fill();ctx.restore();}
 const MG={};
@@ -1041,7 +1048,7 @@ function render(){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#07060a';ctx.fill
   const sx=shake?rand(-shake,shake):0,sy=shake?rand(-shake,shake):0;
   ctx.setTransform(S,0,0,S,OX+sx*S,OY+sy*S);ctx.save();ctx.beginPath();ctx.rect(0,0,W,H);ctx.clip();ctx.imageSmoothingEnabled=false;
   hits=[];
-  if(state==='gag')drawGag();else if(state==='menu')drawMenu();else if(state==='quiz')drawQuiz();else if(state==='mg')mgDraw();else if(state==='final')drawFinal();
+  if(state==='gag')drawGag();else if(state==='menu')drawMenu();else if(state==='quiz')drawQuiz();else if(state==='mg')mgDraw();else if(state==='final')drawFinal();else if(state==='arcade')drawArcade();
   if(state!=='gag')drawMute();if(homeOK())drawHome();
   ctx.restore();
   if(sel>=hits.length)sel=0;

@@ -323,7 +323,7 @@ function drawGag(){ctx.drawImage(BG.shop,0,0);const t=gagT;
   drawParts();
   const a=clamp((t-10)/.8,0,1);
   if(a>0){ctx.globalAlpha=a;txt('SO YOU WANT TO BE A CANON LAWYER?',240,240+(1-a)*6,15,'#ffe9a8','center',{w:'800',stroke:'#1b1420',sw:4});ctx.globalAlpha=1;}
-  if(t>1){ctx.globalAlpha=ended?.55+Math.sin(t*4)*.25:.5;txt(coarse?'Tap to start':'Space or click to start',240,258,8,'#fff');ctx.globalAlpha=1;}
+
   if(!AC&&t<9){ctx.globalAlpha=.7;txt(coarse?'Tap for sound':'Press M for sound',W-8,10,8,'#fff','right');ctx.globalAlpha=1;}
 }
 function carveLoose(l){ctx.save();ctx.translate(l.x,l.y);ctx.rotate(l.rot);ctx.fillStyle='rgba(0,0,0,.22)';if(l.landed){ctx.restore();ctx.save();ctx.translate(l.x,l.y);ell(0,8,24,3);ctx.fill();ctx.rotate(l.rot);}
@@ -1166,7 +1166,7 @@ function mgDraw(){M.draw();
 // =========================================================
 let last=performance.now();
 function update(dt){gt+=dt;shake=Math.max(0,shake-dt*14);
-  if(state==='gag'&&gagGo){gagUpdate(dt);updParts(dt);if(gagT>13.5){state='menu';gt=0;}}
+  if(state==='gag'&&gagGo){gagUpdate(dt);updParts(dt);if(gagT>11.4){state='menu';gt=0;parts=[];}}
   else if(state==='quiz'){qT+=dt;revT+=dt;updFx(dt);}
   else if(state==='mg'){readInput();if(!paused)mgUpdate(dt);}
   else{updFx(dt);lockMsg=Math.max(0,lockMsg-dt);}

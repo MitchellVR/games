@@ -60,7 +60,7 @@ function wrap(s,maxW,size,f){ctx.font=`700 ${size}px ${f||FONT}`;const out=[];le
 
 // ---------- characters ----------
 function drawHead(sp,face,t,o={}){
-  if(sp.calm)face=(face==='smile'||face==='grin'||face==='happy')?'smile':'flat';
+  if(sp.calm&&face!=='smirk'&&face!=='sleep')face=(face==='smile'||face==='grin'||face==='happy')?'smile':'flat';
   const sq=sp.square;
   // back hair
   if(sp.style==='curly'){ctx.fillStyle=sp.hair;for(const [a,r] of [[-2.6,5.5],[-0.55,5.5],[-2.9,4.6],[-0.25,4.6]]){circ(Math.cos(a)*12.5,Math.sin(a)*12.5+1,r);ctx.fill();}}
@@ -84,6 +84,7 @@ function drawHead(sp,face,t,o={}){
   const blink=(Math.floor((t+(o.seed||0))*10)%37)===0;
   const ey=-1;
   if(face==='dizzy'){ctx.strokeStyle='#2a2220';ctx.lineWidth=1.2;for(const ex of[-5,5]){ctx.beginPath();ctx.moveTo(ex-2,ey-2);ctx.lineTo(ex+2,ey+2);ctx.moveTo(ex+2,ey-2);ctx.lineTo(ex-2,ey+2);ctx.stroke();}}
+  else if(face==='sleep'){ctx.strokeStyle='#2a2220';ctx.lineWidth=1.3;ctx.lineCap='round';for(const ex of[-5,5]){ctx.beginPath();ctx.arc(ex,ey-1,2.1,Math.PI*.12,Math.PI*.88);ctx.stroke();}}
   else if(blink||face==='happy'){ctx.strokeStyle='#2a2220';ctx.lineWidth=1.3;ctx.lineCap='round';for(const ex of[-5,5]){ctx.beginPath();if(face==='happy')ctx.arc(ex,ey+1,2,Math.PI*1.1,Math.PI*1.9);else{ctx.moveTo(ex-1.8,ey);ctx.lineTo(ex+1.8,ey);}ctx.stroke();}}
   else{const big=face==='shock'||face==='panic';for(const ex of[-5,5]){ctx.fillStyle='#2a2220';ell(ex,ey,big?2:1.6,big?2.8:2.4);ctx.fill();ctx.fillStyle='#fff';circ(ex+.6,ey-.9,.6);ctx.fill();}}
   // brows
@@ -97,6 +98,8 @@ function drawHead(sp,face,t,o={}){
   ctx.lineWidth=sp.beard?1.6:1.3;ctx.strokeStyle=sp.beard?'#3f150c':'#7a3a30';ctx.fillStyle=sp.beard?'#3f150c':'#6a2a24';
   if(face==='shock'||face==='panic'){ell(0,my+.5,2.2,2.8);ctx.fill();}
   else if(face==='grin'||face==='happy'){ctx.beginPath();ctx.moveTo(-4,my-1);ctx.quadraticCurveTo(0,my+5,4,my-1);ctx.closePath();ctx.fill();ctx.fillStyle='#fff';ctx.fillRect(-3,my-1,6,1.2);}
+  else if(face==='sleep'){ell(0,my+.4,1.4,1.7);ctx.fill();}
+  else if(face==='smirk'){ctx.beginPath();ctx.moveTo(-2.8,my+.2);ctx.quadraticCurveTo(1,my+.5,3.2,my-1.1);ctx.stroke();}
   else if(face==='sad'){ctx.beginPath();ctx.arc(0,my+3,3,Math.PI*1.15,Math.PI*1.85);ctx.stroke();}
   else if(face==='nervous'){ctx.beginPath();ctx.moveTo(-3.2,my+1.5);ctx.quadraticCurveTo(-.5,my+.2,3.2,my-.7);ctx.stroke();}
   else if(face==='flat'){ctx.beginPath();ctx.moveTo(-2.5,my);ctx.lineTo(2.5,my);ctx.stroke();}
@@ -214,7 +217,7 @@ function person(x,y,sp,o={}){
   if(sp.rolled){for(const [sx,hx,hy,tat] of [[sl,hlx,hly,!o.back],[sr,hrx,hry,!!o.back]]){const mx=sx+(hx-sx)*.42,my2=sy+(hy-sy)*.42;ctx.strokeStyle=sp.skin;ctx.lineWidth=4.6;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(mx,my2);ctx.lineTo(hx,hy);ctx.stroke();ctx.save();ctx.translate(mx,my2);ctx.rotate(Math.atan2(hy-my2,hx-mx));ctx.fillStyle='#3a3a44';rr(-1.6,-3,2.4,6,1);ctx.fill();if(tat&&sp.tattoo){ctx.translate(3.9,0);keysTattoo(.5);}ctx.restore();}}
   
   if(pose==='chisel'){ctx.save();ctx.translate(hlx,hly);ctx.rotate(-.5);ctx.fillStyle='#9aa3ad';ctx.fillRect(0,-1,11,2);ctx.fillStyle='#6b4a2c';ctx.fillRect(-4,-1.5,5,3);ctx.restore();ctx.save();ctx.translate(hrx,hry);ctx.rotate(-aR+2.2);ctx.fillStyle='#6b4a2c';ctx.fillRect(-1,-9,2,10);ctx.fillStyle='#7c858f';rr(-4,-12.5,8,5,1);ctx.fill();ctx.restore();ctx.fillStyle=sp.skin;circ(hlx,hly,2.8);ctx.fill();circ(hrx,hry,2.8);ctx.fill();}
-  if(pose==='book'){const bx=(hlx+hrx)/2,by=(hly+hry)/2;ctx.fillStyle='#7a1f2b';rr(bx-6,by-5,12,9,1);ctx.fill();ctx.fillStyle='#e9c46a';ctx.fillRect(bx-4,by-3,8,1);ctx.fillRect(bx-3,by-.5,6,.8);ctx.fillStyle=sp.skin;circ(hlx,hly,2.8);ctx.fill();circ(hrx,hry,2.8);ctx.fill();}
+  if(pose==='book'){const bx=(hlx+hrx)/2,by=(hly+hry)/2;ctx.fillStyle='#efe6cf';rr(bx-7.4,by-7.2,16.6,13.8,1.2);ctx.fill();ctx.fillStyle='#7a1f2b';rr(bx-8.4,by-8,16.6,13.8,1.2);ctx.fill();ctx.fillStyle='#5a141e';ctx.fillRect(bx-8.4,by-7,2.2,11.8);ctx.strokeStyle='#e9c46a';ctx.lineWidth=.5;ctx.strokeRect(bx-5.2,by-6.6,12.2,11);ctx.fillStyle='#e9c46a';ctx.font='800 3.1px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('CODE',bx+.9,by-3.6);ctx.font='800 1.9px sans-serif';ctx.fillText('OF CANON',bx+.9,by-.6);ctx.fillText('LAW',bx+.9,by+1.6);ctx.fillStyle=sp.skin;circ(hlx,hly,2.8);ctx.fill();circ(hrx,hry,2.8);ctx.fill();}
   if(pose==='strum'){ctx.save();ctx.translate(-2,-17);ctx.rotate(-.28);ctx.scale(.82,.82);guitarShape();ctx.restore();ctx.fillStyle=sp.skin;circ(hlx,hly,2.8);ctx.fill();circ(hrx,hry,2.8);ctx.fill();}
   // head
   ctx.save();ctx.translate(0,-44.5);if(pose==='panic')ctx.rotate(Math.sin(t*18)*.06);if(o.tilt)ctx.rotate(o.tilt);
@@ -563,10 +566,10 @@ function vidClass(t){
   const hop=Math.abs(Math.sin(t*7))*3;
   const ST=[
     [330,178,1,BEARDED,{pose:'idle',face:'flat',tilt:.06}],
-    [398,178,1,DUNKEE,{pose:grn?'sad':'idle',face:grn?'sad':'flat',tilt:.16+Math.sin(t*1.1)*.05,z:1}],
+    [398,178,1,DUNKEE,{pose:grn?'sad':'idle',face:grn?'sad':'sleep',tilt:.16+Math.sin(t*1.1)*.05,z:1}],
     [456,178,1,REDHEAD,{pose:grn?'sad':'idle',face:'flat',tilt:Math.sin(t*.7)*.05}],
     [296,232,1.25,CRANE,{pose:(who==='C'||t>16.6&&t<19.2)?'cheer':'book',face:'happy',dy:(who==='C'?hop:0)}],
-    [364,232,1.25,STACHE,{pose:'sad',face:'flat',tilt:.24+Math.sin(t*.9)*.04,z:1,wake:grn}],
+    [364,232,1.25,STACHE,{pose:'sad',face:'sleep',tilt:.24+Math.sin(t*.9)*.04,z:1,wake:grn}],
     [434,232,1.25,LAWYER,{pose:end?'cheer':'book',face:'grin',hat:LH()}]];
   for(const a of ST){const o=a[4];person(a[0],a[1]-(o.dy||0),a[3],Object.assign({s:a[2],t},o,o.wake?{tilt:0,face:'shock',pose:'panic'}:{}));desk(a[0],a[1]+2,a[2]);if(o.z&&!o.wake&&!(grn&&a[3]===DUNKEE))zzz(a[0],a[1]-64*a[2],t+a[0]);}
   // speech
@@ -631,7 +634,7 @@ function vidTalent(t){
   // the Bishop in the front row, the judge at his table
   person(54,262,BISHOP,{s:1.35,t,pose:fin||u>4?'cheer':'idle',face:'happy',hat:'zucchetto'});
   const jx=416,jy=250,hat=act>4||act===4&&u>2.8,show=fin?(t-26)>.8:u>3.9;
-  person(jx,jy,BEARDED,{s:1.3,t,pose:show?'reach':'idle',face:fin&&show?'smile':'flat',hat:hat?'biretta':undefined});
+  person(jx,jy,BEARDED,{s:1.3,t,pose:show?'reach':'idle',face:fin&&show?'smirk':'flat',hat:hat?'biretta':undefined});
   ctx.fillStyle='#6b4a2c';rr(jx-44,jy-26,88,30,3);ctx.fill();ctx.fillStyle='#8a6a44';ctx.fillRect(jx-44,jy-26,88,4);txt('JUDGE',jx,jy-10,8,'#f1e2c2','center',{w:'800'});
   if(show){const cw=card.length>2?40:26;ctx.fillStyle='#fffdf4';rr(jx-32-cw/2,jy-92,cw,26,3);ctx.fill();ctx.strokeStyle='#2a1a10';ctx.lineWidth=1.2;rr(jx-32-cw/2,jy-92,cw,26,3);ctx.stroke();txt(card,jx-32,jy-78.5,card.length>2?11:17,'#c0392b','center',{w:'800'});}
   if(fin&&show)txt('He almost smiled!',jx-36,jy-100,8,'#ffe9a8','center',{w:'800',stroke:'#1b1420',sw:3});

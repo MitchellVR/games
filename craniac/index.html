@@ -547,6 +547,7 @@ function drawMenu(){ctx.drawImage(BG.shop,0,0);const chs='CRANIAC'.split(''),xs=
 let vidNew=false,VID=0;
 function vidPts(){let v=LS.get('craniac_vp',null);if(v==null){v=0;for(const k of['dunk','biretta','decree','pageant','whack','stamp','cannon','rally','filing'])v+=LS.get('craniac_best_'+k,0);LS.set('craniac_vp',v);}return v;}
 function zzz(x,y,t){for(let i=0;i<3;i++){const k=((t*.45+i/3)%1);ctx.globalAlpha=1-k;txt('z',x+8+k*14+Math.sin(k*6+i)*2,y-k*22,6+k*6,'#cfe6ff','center',{w:'800',stroke:'#1b1420',sw:2});}ctx.globalAlpha=1;}
+const vcS={x:232,t:-9};
 function vidClass(t){
   // room
   ctx.fillStyle='#e8dcc0';ctx.fillRect(0,0,W,H);ctx.fillStyle='#d6c7a4';ctx.fillRect(0,128,W,6);ctx.fillStyle='#a9794c';ctx.fillRect(0,134,W,H-134);ctx.fillStyle='rgba(0,0,0,.08)';for(let i=0;i<9;i++)ctx.fillRect(0,146+i*15,W,1);
@@ -555,12 +556,12 @@ function vidClass(t){
   // chalkboard
   ctx.fillStyle='#7a5632';rr(14,22,216,104,4);ctx.fill();ctx.fillStyle='#2f5d4a';ctx.fillRect(20,28,204,90);ctx.fillStyle='#e9e4d2';ctx.fillRect(150,120,22,3);
   const L=[['CANON LAW 101',0,11],['Hour 1: The Diocesan Curia',3,8],['Hour 2: Who signs what',7.5,8],['Hour 3: Filing, in triplicate',12,8],['Hour 4: Questions (none)',16.5,8]];let wr=false,wy=40,wx=30;
-  L.forEach((l,i)=>{const n=Math.floor((t-l[1])*9);if(n<=0)return;const str=l[0].slice(0,n);txt(str,30,40+i*17,l[2],'#f4f4ea','left',{w:'800'});if(n<l[0].length){wr=true;wy=40+i*17;ctx.font='800 '+l[2]+'px sans-serif';wx=30+Math.min(150,str.length*l[2]*.58);}});
+  L.forEach((l,i)=>{const n=Math.floor((t-l[1])*9);if(n<=0)return;const str=l[0].slice(0,n);txt(str,30,40+i*17,l[2],'#f4f4ea','left',{w:'800'});if(n<l[0].length){wr=true;wy=40+i*17;wx=30+Math.min(150,(t-l[1])*9*l[2]*.58);}});
   // lines of the skit
   const SAY=[[.5,3,'B','Good morning, Fathers! Four hours on the diocesan curia!'],[3.2,5.4,'C','YES!!'],[5.6,7.6,'L','Will this be on the test?'],[8,10.4,'T','Zzzz...'],[10.6,13,'H','Is it lunch yet?'],[13.2,16,'C','Could we do FIVE hours?'],[16.6,19.2,'B','Any questions? No? Wonderful.'],[19.6,23,'B','Class dismissed... until part two, after lunch!'],[23,27,'E','*groan*']];
   const say=SAY.find(a=>t>=a[0]&&t<a[1]),who=say?say[2]:'',end=t>19.6,grn=t>22.6;
   // the Bishop
-  const nl=L.filter(l=>t>l[1]+l[0].length/9).length,pt=!wr&&nl>0&&!end&&(who==='B'||Math.floor(t/1.7)%2===0);const bx=wr?Math.min(238,wx+62):232;person(bx,206,BISHOP,{s:1.5,t,pose:wr?'reach':pt?'idle':who==='B'?'cheer':'idle',face:who==='B'||wr?'happy':'smile',hat:'zucchetto'});
+  const nl=L.filter(l=>t>l[1]+l[0].length/9).length,pt0=!wr&&!L.some(l=>t>l[1]-2.1&&t<=l[1])&&nl>0&&!end&&(who==='B'||Math.floor(t/1.7)%2===0);const soon=L.some(l=>t>l[1]-2.1&&t<=l[1]),tg=wr?clamp(wx+62,92,238):soon?92:232,dtv=t-vcS.t;if(!(dtv>=0&&dtv<.3))vcS.x=tg;else{const dx=tg-vcS.x,sp=Math.min(80,Math.abs(dx)*5+6)*dtv;vcS.x+=clamp(dx,-sp,sp);}vcS.t=t;const bx=vcS.x,mov=Math.abs(tg-bx)>3,pt=pt0&&!mov;person(bx,206,BISHOP,{s:1.5,t,pose:wr&&!mov?'reach':mov?'walk':pt?'idle':who==='B'?'cheer':'idle',face:who==='B'||wr?'happy':'smile',hat:'zucchetto'});
   if(pt){const ty=40+(nl-1)*17+Math.sin(t*5)*1.5,tx=196+Math.sin(t*5)*2,hx=bx-17,hy=206-45;ctx.lineCap='round';ctx.strokeStyle='#3d2a1a';ctx.lineWidth=2.6;ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(tx,ty);ctx.stroke();ctx.strokeStyle='#b98a52';ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(tx,ty);ctx.stroke();ctx.fillStyle='#f4f4ea';circ(tx,ty,1.6);ctx.fill();ctx.fillStyle=BISHOP.skin;circ(hx,hy,4);ctx.fill();}
   // the class
   const desk=(x,y,s)=>{ctx.fillStyle='rgba(0,0,0,.18)';ell(x,y+2,24*s,4*s);ctx.fill();ctx.fillStyle='#6b4a2c';ctx.fillRect(x-20*s,y-22*s,3*s,24*s);ctx.fillRect(x+17*s,y-22*s,3*s,24*s);ctx.fillStyle='#c79a5e';rr(x-24*s,y-27*s,48*s,7*s,2);ctx.fill();ctx.fillStyle='#8a6a44';ctx.fillRect(x-24*s,y-21*s,48*s,2*s);};
@@ -669,7 +670,7 @@ function drawVideo(){if(vidDream)gt=vidDream.at;const len=VIDS[VID].draw(gt);dra
   if(vidDream){hits.length=0;const d=(performance.now()-vidDream.t0)/1000;dreamFish(d);btn(180,218,120,22,'BACK TO CLASS',()=>{sfx('blip');vidDream=null;},{size:10,line:'#ffe27a'});return;}
   const back=()=>{sfx('blip');state='videos';sel=0;gt=0;vidEnd=false;};
   ctx.fillStyle='#0b090f';ctx.fillRect(0,0,W,10);ctx.fillRect(0,H-12,W,12);txt(VIDS[VID].n,8,5.5,6.5,'#e9c46a','left',{w:'800'});ctx.fillStyle='#e9c46a';ctx.fillRect(0,H-2,W*clamp(gt/len,0,1),2);
-  if(gt>=len){if(!vidEnd){vidEnd=true;sfx('ta');}ctx.fillStyle='rgba(8,6,12,.7)';ctx.fillRect(0,0,W,H);txt('THE END',240,112,34,'#fff','center',{f:HEAVY,w:'400',stroke:'#2a1a10',sw:6});btn(132,150,104,24,'WATCH AGAIN',()=>{sfx('blip');gt=0;vidEnd=false;},{size:10});btn(244,150,104,24,'BACK',back,{size:10,line:'#ffe27a'});}
+  if(gt>=len){vidEnd=true;ctx.fillStyle='rgba(8,6,12,.7)';ctx.fillRect(0,0,W,H);txt('THE END',240,112,34,'#fff','center',{f:HEAVY,w:'400',stroke:'#2a1a10',sw:6});btn(132,150,104,24,'WATCH AGAIN',()=>{sfx('blip');gt=0;vidEnd=false;},{size:10});btn(244,150,104,24,'BACK',back,{size:10,line:'#ffe27a'});}
   else{txt(touchSeen?'SKIP ▶':'Space to skip ▶',W-8,H-6.5,7,'#e9c46a','right',{w:'800'});hits.unshift({x:W-110,y:H-16,w:110,h:16,fn:()=>{if(gt>.6)gt=len;}});}}
 
 // ---------- quiz ----------

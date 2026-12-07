@@ -520,9 +520,12 @@ function drawMenu(){ctx.drawImage(BG.shop,0,0);const chs='CRANIAC'.split(''),xs=
 // ---------- quiz ----------
 function drawQuiz(){const ST=SETS[SET];ctx.drawImage(BG[ST.bg],0,0);const q=Q[G.cur],picked=G.pick!=null,ok=picked&&G.pick===q[4];
   if(ST.seat){const wr=G.asked-G.right,L=wr<1?0:wr<3?1:wr<5?2:wr<8?3:4;
-    person(62,214,ST.host,{s:2,t:gt,pose:picked?(ok?'cheer':'panic'):L>3?'sad':'idle',face:picked?(ok?'happy':'shock'):['smile','flat','sad','shock','panic'][L],hat:'zucchetto',sweat:L});
-    if(L>0&&!picked)txt(['','Is it warm in here?','A bit warm in here.','Somebody open a window!','Call the canon lawyer!'][L],62,224,7,'#ffd9ee','center',{w:'800',stroke:'#1b1420',sw:3});}
+    const lim=picked&&BLIM.has(q[0]);person(62,214,ST.host,{s:2,t:gt,pose:picked?(lim?(ok?'idle':'sad'):ok?'cheer':'panic'):L>3?'sad':'idle',face:picked?(lim?(Math.floor(gt/1.6)%2?'sad':'flat'):ok?'happy':'shock'):['smile','flat','sad','shock','panic'][L],hat:'zucchetto',sweat:L,tilt:lim?.09:0});
+    if(lim)txt(BLINES[q[0]%BLINES.length],62,224,7.5,'#ffd9ee','center',{w:'800',stroke:'#1b1420',sw:3});
+    if(L>0&&!picked&&!lim)txt(['','Is it warm in here?','A bit warm in here.','Somebody open a window!','Call the canon lawyer!'][L],62,224,7,'#ffd9ee','center',{w:'800',stroke:'#1b1420',sw:3});}
   else person(62,214,ST.host,{s:ST.host===LAWYER?1.75:2,t:gt,pose:picked?(ok?'cheer':'idle'):'book',face:picked?(ok?'happy':'flat'):'smile',hat:ST.host===LAWYER?LH():undefined});
+  if(picked&&BLIM.has(q[0])&&!ST.seat){const k=Math.min(1,revT/.9),cx=-30+k*130,cy=258;person(cx,cy,BISHOP,{s:1.6,t:gt,pose:k<1?'walk':'idle',face:k<1?'flat':(Math.floor(gt/1.6)%2?'sad':'flat'),hat:'zucchetto',tilt:k<1?0:.09});
+    if(k>=1)txt(BLINES[q[0]%BLINES.length],cx-34,cy-96,7.5,'#ffd9ee','center',{w:'800',stroke:'#1b1420',sw:3});}
   if(picked&&/Fr\. Crane/.test(q[2])){const k=Math.min(1,revT/.8),cx=-30+k*130,cy=258,s=1.6;person(cx,cy,CRANE,{s,t:gt,pose:k<1?'walk':'sad',face:'sad'});
     if(k>=1){ctx.fillStyle='rgba(120,190,255,.95)';for(const sd of[-1,1]){const d=((gt*.9+(sd>0?.5:0))%1);ctx.globalAlpha=1-d*.7;ell(cx+sd*5.6*s,cy-(41.5-d*9)*s,1.1,1.7+d*.6);ctx.fill();}ctx.globalAlpha=1;}}
   hud((SET?'SET '+(SET+1)+'  ·  ':'')+'ROUND '+(G.round+1)+' OF '+ROUNDS,'Question '+(G.qi+1)+' of '+PER,G.score+' pts');
@@ -570,6 +573,7 @@ function drawFinal(){ctx.drawImage(BG[SETS[FIN.set||0].bg],0,0);const top=FIN.to
 // MINI-GAMES
 // =========================================================
 const MGKEYS=['dunk','biretta','decree','pageant','whack','stamp','cannon'];
+const BLIM=new Set([48,61,94,223,229,242,243,300,361,401,415,417,431,436,438,439,440,444,446,448,449,450,451,452,454,470,474,475,477,478,485,487,500,501,503,504]),BLINES=['Are we quite sure?','Who wrote that canon?','Surely there is an exception.','I shall look into this.','Hmm. Is that so?','Nobody told me that.'];
 const SETMG=['rally','filing'];
 function mgOrder(){if(SET>0){const f=LS.get('craniac_mgq2',0)|0;LS.set('craniac_mgq2',1-f);return f?['filing','rally']:['rally','filing'];}let q=LS.get('craniac_mgq',[]);if(!Array.isArray(q))q=[];q=q.filter(k=>MGKEYS.includes(k));const out=[];while(out.length<Math.min(ROUNDS-1,MGKEYS.length)){if(!q.length){const a=MGKEYS.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}q=a.filter(k=>!out.includes(k)).concat(a.filter(k=>out.includes(k)));}out.push(q.shift());}LS.set('craniac_mgq',q);return out;}
 function startMG(key,level,practice){M=MG[key](level);M.key=key;M.practice=practice;M.phase='intro';M.pt=0;fx=[];ptrs.clear();state='mg';}

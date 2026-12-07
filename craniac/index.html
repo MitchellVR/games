@@ -88,7 +88,7 @@ function drawHead(sp,face,t,o={}){
   else{const big=face==='shock'||face==='panic';for(const ex of[-5,5]){ctx.fillStyle='#2a2220';ell(ex,ey,big?2:1.6,big?2.8:2.4);ctx.fill();ctx.fillStyle='#fff';circ(ex+.6,ey-.9,.6);ctx.fill();}}
   // brows
   ctx.strokeStyle=sp.style==='bald'?'#333':sp.hair;ctx.lineWidth=1.4;ctx.lineCap='round';
-  const bt=face==='sad'?-1:face==='nervous'?-.8:face==='angry'?1:face==='shock'||face==='panic'?0:0,by=face==='shock'||face==='panic'?-7.5:-6;
+  const bt=face==='sad'?-1:face==='nervous'?-.35:face==='angry'?1:face==='shock'||face==='panic'?0:0,by=face==='shock'||face==='panic'?-7.5:-6;
   ctx.beginPath();ctx.moveTo(-7.5,by-bt);ctx.lineTo(-3,by+bt);ctx.moveTo(7.5,by-bt);ctx.lineTo(3,by+bt);ctx.stroke();
   // nose
   ctx.strokeStyle=sp.skinS;ctx.lineWidth=1.1;ctx.beginPath();ctx.arc(0,3,1.4,0.2,Math.PI-0.2);ctx.stroke();
@@ -98,7 +98,7 @@ function drawHead(sp,face,t,o={}){
   if(face==='shock'||face==='panic'){ell(0,my+.5,2.2,2.8);ctx.fill();}
   else if(face==='grin'||face==='happy'){ctx.beginPath();ctx.moveTo(-4,my-1);ctx.quadraticCurveTo(0,my+5,4,my-1);ctx.closePath();ctx.fill();ctx.fillStyle='#fff';ctx.fillRect(-3,my-1,6,1.2);}
   else if(face==='sad'){ctx.beginPath();ctx.arc(0,my+3,3,Math.PI*1.15,Math.PI*1.85);ctx.stroke();}
-  else if(face==='nervous'){ctx.beginPath();ctx.moveTo(-3,my+.3);ctx.quadraticCurveTo(-1.5,my-1.1,0,my+.3);ctx.quadraticCurveTo(1.5,my+1.7,3,my+.3);ctx.stroke();}
+  else if(face==='nervous'){ctx.beginPath();ctx.moveTo(-3.2,my+1.5);ctx.quadraticCurveTo(-.5,my+.2,3.2,my-.7);ctx.stroke();}
   else if(face==='flat'){ctx.beginPath();ctx.moveTo(-2.5,my);ctx.lineTo(2.5,my);ctx.stroke();}
   else{ctx.beginPath();ctx.arc(0,my-2,3,Math.PI*.2,Math.PI*.8);ctx.stroke();}
   if(sp.beard&&sp.name==='ETHAN'){ctx.fillStyle='#7a4c2c';rr(-5,my-3.2,10,1.8,.9);ctx.fill();}

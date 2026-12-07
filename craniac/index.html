@@ -538,7 +538,10 @@ function drawMenu(){ctx.drawImage(BG.shop,0,0);const chs='CRANIAC'.split(''),xs=
   ctx.save();ctx.translate(0,(1-me)*110);
   const arc=()=>{sfx('blip');state='arcade';sel=0;gt=0;};
   const vids=()=>{sfx('blip');state='videos';sel=0;gt=0;},vo={size:10,line:vidNew?'#7dffb0':undefined},vl=vidNew?'VIDEOS  NEW!':'VIDEOS';
-  if(G){btn(88,176,84,26,'CONTINUE',()=>{sfx('blip');enterRun();},{size:10,line:'#ffe27a'});btn(176,176,84,26,'NEW GAME',()=>{sfx('blip');newRun();},{size:10});btn(264,176,84,26,'MINI-GAMES',arc,{size:10});btn(352,176,vidNew?84:64,26,vl,vids,vo);}
+  const hv=vidPts()>=VIDS[0].need;
+  if(!hv){if(G){btn(80,176,104,26,'CONTINUE',()=>{sfx('blip');enterRun();},{size:12,line:'#ffe27a'});btn(188,176,104,26,'NEW GAME',()=>{sfx('blip');newRun();},{size:12});btn(296,176,104,26,'MINI-GAMES',arc,{size:11});}
+    else{btn(112,176,140,26,'PLAY',()=>{sfx('blip');newRun();},{size:14,line:'#ffe27a'});btn(258,176,110,26,'MINI-GAMES',arc,{size:11});}}
+  else if(G){btn(88,176,84,26,'CONTINUE',()=>{sfx('blip');enterRun();},{size:10,line:'#ffe27a'});btn(176,176,84,26,'NEW GAME',()=>{sfx('blip');newRun();},{size:10});btn(264,176,84,26,'MINI-GAMES',arc,{size:10});btn(352,176,vidNew?84:64,26,vl,vids,vo);}
   else{btn(92,176,116,26,'PLAY',()=>{sfx('blip');newRun();},{size:14,line:'#ffe27a'});btn(212,176,96,26,'MINI-GAMES',arc,{size:10});btn(312,176,84,26,vl,vids,vo);}
   SETS.forEach((s,i)=>{const x=23+i*110,open=i<=won,on=i===SET;btn(x,209,104,17,open?'SET '+(i+1)+'  '+(s.chip||s.name):'SET '+(i+1)+'  LOCKED',()=>{if(open){lockTaps=0;sfx('blip');setSet(i);}else{lockTaps++;lockMsg=2.5;sfx('puff');if(lockTaps>=5){won=Math.max(won,i);LS.set('craniac_won',won);lockTaps=0;lockMsg=0;sfx('ding');setSet(i);}}},{size:6,r:8,bg:on?s.pill:open?'rgba(18,14,24,.93)':'rgba(40,36,46,.8)',col:open?'#fff':'#8d8798',line:on?'#ffe27a':undefined});});
   if(lockMsg>0)txt('Get '+OPENNEED+' of 30 right in the set before it to open this one',240,236,8,'#ffb0a4','center',{w:'800',stroke:'#1b1420',sw:3});
@@ -648,7 +651,7 @@ function vidTalent(t){
   if(say){const w=Math.min(190,say.length*5.2+16),lines=wrap(say,w-12,8),h=lines.length*10+8,x=clamp(sx-w/2,74,W-w-74),y=Math.max(32,sy-h-4);
     ctx.fillStyle='#fffdf4';rr(x,y,w,h,6);ctx.fill();ctx.strokeStyle='#2a1a10';ctx.lineWidth=1.2;rr(x,y,w,h,6);ctx.stroke();ctx.fillStyle='#fffdf4';ctx.beginPath();ctx.moveTo(sx-4,y+h-1);ctx.lineTo(sx,y+h+6);ctx.lineTo(sx+4,y+h-1);ctx.fill();lines.forEach((l,i)=>txt(l,x+w/2,y+9+i*10,8,'#2a1a10','center',{w:'800'}));}
   return 31;}
-const VIDS=[{n:'CANON LAW 101',d:'The Bishop teaches a class.',need:5000,draw:vidClass},{n:'THE PAPAL VISIT',d:'The priests of St. Somewhere go to Rome.',need:15000,draw:vidPope},{n:'THE RECTORY TALENT SHOW',d:'Five acts and one stony judge.',need:30000,draw:vidTalent}];
+const VIDS=[{n:'CANON LAW 101',d:'The Bishop teaches a class.',need:5000,draw:vidClass},{n:'THE PAPAL VISIT',d:'The priests of St. Somewhere go to Rome.',need:15000,draw:vidPope},{n:'THE RECTORY TALENT SHOW',d:'Five acts and one stony judge.',need:22000,draw:vidTalent}];
 function drawVideos(){vidDream=null;ctx.drawImage(BG.shop,0,0);ctx.fillStyle='rgba(8,6,12,.72)';ctx.fillRect(0,0,W,H);vidNew=false;const vp=vidPts();
   txt('VIDEOS',240,26,22,'#fff','center',{f:HEAVY,w:'400',stroke:'#2a1a10',sw:5});txt('Every mini-game point you ever score adds up here.  Your total: '+vp,240,46,8,'#d8d2c6');
   VIDS.forEach((v,i)=>{const y=60+i*54,open=vp>=v.need&&v.draw;btn(60,y,360,46,'',()=>{if(open){sfx('blip');VID=i;state='video';gt=0;sel=0;}else{sfx('puff');if(v.draw){v.taps=(v.taps||0)+1;if(v.taps>=5){v.taps=0;sfx('ding');VID=i;state='video';gt=0;sel=0;}}}},{r:10,line:open?'#ffe27a':undefined,bg:open?'rgba(18,14,24,.93)':'rgba(40,36,46,.85)'});

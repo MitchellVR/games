@@ -342,7 +342,7 @@ const ROUNDS=6,PER=5;
 
 // ---------- more soft sounds ----------
 let muted=LS.get('craniac_mute',false),noiseBuf=null,yayN=0;
-function applyMute(){if(master)master.gain.value=muted?0:.5;}
+function applyMute(){if(master)master.gain.value=muted?0:1;}
 function noise(dur,vol=.2,freq=900,fEnd=0){if(!AC)return;if(!noiseBuf){noiseBuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;}
   const t=AC.currentTime,s=AC.createBufferSource();s.buffer=noiseBuf;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.setValueAtTime(freq,t);if(fEnd)f.frequency.exponentialRampToValueAtTime(fEnd,t+dur);const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0006,t+dur);s.connect(f);f.connect(g);g.connect(master);s.start(t,Math.random()*.4);s.stop(t+dur+.05);}
 Object.assign(SFX,{

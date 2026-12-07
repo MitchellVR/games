@@ -500,7 +500,7 @@ function btn(x,y,w,h,label,fn,o={}){const i=hits.length;hits.push({x,y,w,h,fn});
 function panel(x,y,w,h,line='rgba(240,225,190,.85)'){ctx.fillStyle='rgba(12,10,20,.93)';rr(x,y,w,h,10);ctx.fill();ctx.strokeStyle=line;ctx.lineWidth=1.4;rr(x,y,w,h,10);ctx.stroke();}
 function hud(left,mid,right){ctx.fillStyle='rgba(10,8,14,.82)';ctx.fillRect(0,0,W,22);ctx.fillStyle='rgba(233,196,106,.5)';ctx.fillRect(0,22,W,1);txt(left,10,11.5,10,'#e9c46a','left',{w:'800'});if(mid)txt(mid,240,11.5,10,'#fff','center',{w:'800'});txt(right,W-50,11.5,10,'#7dffb0','right',{w:'800'});}
 const homeOK=()=>state==='quiz'||state==='mg'||state==='final'||state==='arcade'||state==='videos'||state==='video';
-function goHome(){if(G)save();M=null;fx=[];ptrs.clear();paused=false;state='menu';sel=0;gt=0;sfx('blip');}
+function goHome(){vidDream=null;if(G)save();M=null;fx=[];ptrs.clear();paused=false;state='menu';sel=0;gt=0;sfx('blip');}
 function drawHome(){const x=W-36,y=11;ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.moveTo(x-7,y);ctx.lineTo(x,y-6.5);ctx.lineTo(x+7,y);ctx.lineTo(x+4.6,y);ctx.lineTo(x+4.6,y+5.5);ctx.lineTo(x+1.4,y+5.5);ctx.lineTo(x+1.4,y+1.6);ctx.lineTo(x-1.4,y+1.6);ctx.lineTo(x-1.4,y+5.5);ctx.lineTo(x-4.6,y+5.5);ctx.lineTo(x-4.6,y);ctx.closePath();ctx.fill();}
 function drawMute(){const x=W-14,y=11;ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.moveTo(x-6,y-2);ctx.lineTo(x-3,y-2);ctx.lineTo(x+1,y-5);ctx.lineTo(x+1,y+5);ctx.lineTo(x-3,y+2);ctx.lineTo(x-6,y+2);ctx.closePath();ctx.fill();ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=1.1;if(muted){ctx.beginPath();ctx.moveTo(x+3,y-3);ctx.lineTo(x+7,y+3);ctx.moveTo(x+7,y-3);ctx.lineTo(x+3,y+3);ctx.stroke();}else{ctx.beginPath();ctx.arc(x+2,y,3.4,-.8,.8);ctx.stroke();}}
 
@@ -560,7 +560,8 @@ function vidClass(t){
   const SAY=[[.5,3,'B','Good morning, Fathers! Four hours on the diocesan curia!'],[3.2,5.4,'C','YES!!'],[5.6,7.6,'L','Will this be on the test?'],[8,10.4,'T','Zzzz...'],[10.6,13,'H','Is it lunch yet?'],[13.2,16,'C','Could we do FIVE hours?'],[16.6,19.2,'B','Any questions? No? Wonderful.'],[19.6,23,'B','Class dismissed... until part two, after lunch!'],[23,27,'E','*groan*']];
   const say=SAY.find(a=>t>=a[0]&&t<a[1]),who=say?say[2]:'',end=t>19.6,grn=t>22.6;
   // the Bishop
-  const bx=wr?Math.min(238,wx+62):232;person(bx,206,BISHOP,{s:1.5,t,pose:wr?'reach':who==='B'?'cheer':'idle',face:who==='B'||wr?'happy':'smile',hat:'zucchetto'});
+  const nl=L.filter(l=>t>l[1]+l[0].length/9).length,pt=!wr&&nl>0&&!end&&(who==='B'||Math.floor(t/1.7)%2===0);const bx=wr?Math.min(238,wx+62):232;person(bx,206,BISHOP,{s:1.5,t,pose:wr?'reach':pt?'idle':who==='B'?'cheer':'idle',face:who==='B'||wr?'happy':'smile',hat:'zucchetto'});
+  if(pt){const ty=40+(nl-1)*17+Math.sin(t*5)*1.5,tx=196+Math.sin(t*5)*2,hx=bx-17,hy=206-45;ctx.lineCap='round';ctx.strokeStyle='#3d2a1a';ctx.lineWidth=2.6;ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(tx,ty);ctx.stroke();ctx.strokeStyle='#b98a52';ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(tx,ty);ctx.stroke();ctx.fillStyle='#f4f4ea';circ(tx,ty,1.6);ctx.fill();ctx.fillStyle=BISHOP.skin;circ(hx,hy,4);ctx.fill();}
   // the class
   const desk=(x,y,s)=>{ctx.fillStyle='rgba(0,0,0,.18)';ell(x,y+2,24*s,4*s);ctx.fill();ctx.fillStyle='#6b4a2c';ctx.fillRect(x-20*s,y-22*s,3*s,24*s);ctx.fillRect(x+17*s,y-22*s,3*s,24*s);ctx.fillStyle='#c79a5e';rr(x-24*s,y-27*s,48*s,7*s,2);ctx.fill();ctx.fillStyle='#8a6a44';ctx.fillRect(x-24*s,y-21*s,48*s,2*s);};
   const hop=Math.abs(Math.sin(t*7))*3;
@@ -572,6 +573,8 @@ function vidClass(t){
     [364,232,1.25,STACHE,{pose:'sad',face:'sleep',tilt:.24+Math.sin(t*.9)*.04,z:1,wake:grn}],
     [434,232,1.25,LAWYER,{pose:end?'cheer':'book',face:'grin',hat:LH()}]];
   for(const a of ST){const o=a[4];person(a[0],a[1]-(o.dy||0),a[3],Object.assign({s:a[2],t},o,o.wake?{tilt:0,face:'shock',pose:'panic'}:{}));desk(a[0],a[1]+2,a[2]);if(o.z&&!o.wake&&!(grn&&a[3]===DUNKEE))zzz(a[0],a[1]-64*a[2],t+a[0]);}
+  if(!grn&&t>1.5&&!vidDream){const cx=372,cy=94,pu=1+Math.sin(t*5)*.09;ctx.fillStyle='#fffdf4';ctx.strokeStyle='#2a1a10';ctx.lineWidth=1;for(const c of[[391,113,2],[385,105,3.2]]){circ(c[0],c[1],c[2]);ctx.fill();ctx.stroke();}ctx.save();ctx.translate(cx,cy);ctx.scale(pu,pu);ctx.beginPath();ctx.ellipse(0,0,17,11,0,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='#4a90c2';ell(-1,0,7,3.6);ctx.fill();ctx.beginPath();ctx.moveTo(5,0);ctx.lineTo(11,-4);ctx.lineTo(11,4);ctx.closePath();ctx.fill();ctx.fillStyle='#fff';circ(-4.5,-.8,1);ctx.fill();ctx.restore();ctx.strokeStyle='rgba(255,226,122,'+(.5+Math.sin(t*5)*.4)+')';ctx.lineWidth=1.6;ctx.beginPath();ctx.ellipse(cx,cy,20*pu,14*pu,0,0,Math.PI*2);ctx.stroke();
+    hits.push({x:cx-24,y:cy-18,w:48,h:36,fn:()=>{sfx('ding');vidDream={k:'fish',t0:performance.now(),at:gt};}});}
   // speech
   if(say){const P={B:[bx,206-1.5*70],C:[296,146],L:[434,146],T:[364,150],H:[456,112],E:[398,112]}[who],w=Math.min(190,say[3].length*5.2+16),lines=wrap(say[3],w-12,8),h=lines.length*10+8,x=clamp(P[0]-w/2,6,W-w-6),y=Math.max(4,P[1]-h-4);
     ctx.fillStyle='#fffdf4';rr(x,y,w,h,6);ctx.fill();ctx.strokeStyle='#2a1a10';ctx.lineWidth=1.2;rr(x,y,w,h,6);ctx.stroke();ctx.fillStyle='#fffdf4';ctx.beginPath();ctx.moveTo(P[0]-4,y+h-1);ctx.lineTo(P[0],y+h+6);ctx.lineTo(P[0]+4,y+h-1);ctx.fill();lines.forEach((l,i)=>txt(l,x+w/2,y+9+i*10,8,'#2a1a10','center',{w:'800'}));}
@@ -642,17 +645,32 @@ function vidTalent(t){
     ctx.fillStyle='#fffdf4';rr(x,y,w,h,6);ctx.fill();ctx.strokeStyle='#2a1a10';ctx.lineWidth=1.2;rr(x,y,w,h,6);ctx.stroke();ctx.fillStyle='#fffdf4';ctx.beginPath();ctx.moveTo(sx-4,y+h-1);ctx.lineTo(sx,y+h+6);ctx.lineTo(sx+4,y+h-1);ctx.fill();lines.forEach((l,i)=>txt(l,x+w/2,y+9+i*10,8,'#2a1a10','center',{w:'800'}));}
   return 31;}
 const VIDS=[{n:'CANON LAW 101',d:'The Bishop teaches a class.',need:5000,draw:vidClass},{n:'THE PAPAL VISIT',d:'The priests of St. Somewhere go to Rome.',need:15000,draw:vidPope},{n:'THE RECTORY TALENT SHOW',d:'Five acts and one stony judge.',need:30000,draw:vidTalent}];
-function drawVideos(){ctx.drawImage(BG.shop,0,0);ctx.fillStyle='rgba(8,6,12,.72)';ctx.fillRect(0,0,W,H);vidNew=false;const vp=vidPts();
+function drawVideos(){vidDream=null;ctx.drawImage(BG.shop,0,0);ctx.fillStyle='rgba(8,6,12,.72)';ctx.fillRect(0,0,W,H);vidNew=false;const vp=vidPts();
   txt('VIDEOS',240,26,22,'#fff','center',{f:HEAVY,w:'400',stroke:'#2a1a10',sw:5});txt('Every mini-game point you ever score adds up here.  Your total: '+vp,240,46,8,'#d8d2c6');
   VIDS.forEach((v,i)=>{const y=60+i*54,open=vp>=v.need&&v.draw;btn(60,y,360,46,'',()=>{if(open){sfx('blip');VID=i;state='video';gt=0;sel=0;}else{sfx('puff');if(v.draw){v.taps=(v.taps||0)+1;if(v.taps>=5){v.taps=0;sfx('ding');VID=i;state='video';gt=0;sel=0;}}}},{r:10,line:open?'#ffe27a':undefined,bg:open?'rgba(18,14,24,.93)':'rgba(40,36,46,.85)'});
     txt(v.n,74,y+14,11,open?'#fff':'#b8b2c4','left',{w:'800'});txt(!v.draw?'Coming soon  ·  '+v.need+' points':open?v.d+'  Tap to watch.':'Locked  ·  '+(v.need-vp)+' more points to go',74,y+29,8,open?'#ffe9a8':'#8d8798','left',{w:'800'});
     const k=clamp(vp/v.need,0,1);ctx.fillStyle='rgba(255,255,255,.14)';rr(74,y+37,332,3,1.5);ctx.fill();ctx.fillStyle=k>=1?'#7dffb0':'#e9c46a';rr(74,y+37,332*k,3,1.5);ctx.fill();txt(open?'PLAY':v.need+'',404,y+14,9,open?'#7dffb0':'#8d8798','right',{w:'800'});});
   btn(190,232,100,22,'BACK',()=>{sfx('blip');state='menu';sel=0;gt=0;},{size:11});}
-let vidEnd=false;
-function drawVideo(){const len=VIDS[VID].draw(gt);drawFx();const back=()=>{sfx('blip');state='videos';sel=0;gt=0;vidEnd=false;};
+let vidEnd=false,vidDream=null;
+function dreamFish(d){const x0=70,y0=34,w=340,h=176;ctx.fillStyle='rgba(8,6,12,.55)';ctx.fillRect(0,0,W,H);ctx.save();rr(x0,y0,w,h,26);ctx.clip();
+  const g=ctx.createLinearGradient(0,y0,0,y0+100);g.addColorStop(0,'#8fd0f5');g.addColorStop(1,'#e8f6ff');ctx.fillStyle=g;ctx.fillRect(x0,y0,w,h);ctx.fillStyle='#fff3b0';circ(x0+280,y0+36,16);ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.9)';for(const c of[[120,60],[230,48]]){ell(c[0]+Math.sin(d*.3+c[0])*6,c[1],22,7);ctx.fill();}
+  ctx.fillStyle='#5f9a62';ctx.beginPath();ctx.moveTo(x0,y0+104);for(let i=0;i<=17;i++)ctx.lineTo(x0+i*20,y0+92+Math.sin(i*1.7)*7);ctx.lineTo(x0+w,y0+110);ctx.lineTo(x0,y0+110);ctx.fill();
+  ctx.fillStyle='#3f8fc4';ctx.fillRect(x0,y0+106,w,h);ctx.strokeStyle='rgba(255,255,255,.45)';ctx.lineWidth=1.2;for(let i=0;i<9;i++){const wx=x0+((i*47+d*14)%w),wy=y0+116+(i*13)%56;ctx.beginPath();ctx.moveTo(wx,wy);ctx.quadraticCurveTo(wx+6,wy-2.5,wx+12,wy);ctx.stroke();}
+  const bx=200,by=y0+128+Math.sin(d*2)*2.4,rk=Math.sin(d*2)*.035,bite=(d%6)>4.2;ctx.save();ctx.translate(bx,by);ctx.rotate(rk);
+  person(0,2,DUNKEE,{s:1.25,t:d,pose:'idle',face:bite?'shock':'happy'});
+  ctx.fillStyle='#8a5a34';ctx.beginPath();ctx.moveTo(-62,-16);ctx.lineTo(62,-16);ctx.quadraticCurveTo(52,12,36,12);ctx.lineTo(-36,12);ctx.quadraticCurveTo(-52,12,-62,-16);ctx.closePath();ctx.fill();ctx.fillStyle='#a9744a';ctx.fillRect(-62,-18,124,5);ctx.fillStyle='#fff';ctx.font='800 6px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('THE DUNK TANK KING',0,-2);
+  const tipx=92,tipy=-70+(bite?10+Math.sin(d*30)*3:0);ctx.strokeStyle='#5a3c22';ctx.lineWidth=2;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(20,-30);ctx.quadraticCurveTo(60,-66,tipx,tipy);ctx.stroke();ctx.fillStyle=DUNKEE.skin;circ(20,-30,3.6);ctx.fill();ctx.restore();
+  const fx0=bx+96,fy=y0+128+(bite?Math.sin(d*30)*2:Math.sin(d*3)*1);ctx.strokeStyle='rgba(40,40,50,.7)';ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(bx+92,by-70+(bite?10:0));ctx.lineTo(fx0,fy);ctx.stroke();ctx.fillStyle='#e23b3b';circ(fx0,fy,3);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(fx0,fy,3,Math.PI,0);ctx.fill();
+  const jk=(d%6)/6;if(jk>.1&&jk<.45){const k=(jk-.1)/.35,jx=x0+60+k*50,jy=y0+124-Math.sin(k*Math.PI)*44;ctx.save();ctx.translate(jx,jy);ctx.rotate(-1+k*2);ctx.fillStyle='#f29a3b';ell(0,0,9,4.5);ctx.fill();ctx.beginPath();ctx.moveTo(-7,0);ctx.lineTo(-14,-5);ctx.lineTo(-14,5);ctx.closePath();ctx.fill();ctx.fillStyle='#fff';circ(5,-1,1.2);ctx.fill();ctx.restore();}
+  ctx.restore();ctx.strokeStyle='#fffdf4';ctx.lineWidth=4;rr(x0,y0,w,h,26);ctx.stroke();ctx.strokeStyle='#2a1a10';ctx.lineWidth=1.2;rr(x0-2,y0-2,w+4,h+4,28);ctx.stroke();
+  txt(bite?'A bite!':'Meanwhile, in Fr. Enneking\'s head...',240,y0+16,10,'#1b3a52','center',{w:'800'});}
+function drawVideo(){if(vidDream)gt=vidDream.at;const len=VIDS[VID].draw(gt);drawFx();
+  if(vidDream){hits.length=0;const d=(performance.now()-vidDream.t0)/1000;dreamFish(d);btn(180,218,120,22,'BACK TO CLASS',()=>{sfx('blip');vidDream=null;},{size:10,line:'#ffe27a'});return;}
+  const back=()=>{sfx('blip');state='videos';sel=0;gt=0;vidEnd=false;};
   ctx.fillStyle='#0b090f';ctx.fillRect(0,0,W,10);ctx.fillRect(0,H-12,W,12);txt(VIDS[VID].n,8,5.5,6.5,'#e9c46a','left',{w:'800'});ctx.fillStyle='#e9c46a';ctx.fillRect(0,H-2,W*clamp(gt/len,0,1),2);
   if(gt>=len){if(!vidEnd){vidEnd=true;sfx('ta');}ctx.fillStyle='rgba(8,6,12,.7)';ctx.fillRect(0,0,W,H);txt('THE END',240,112,34,'#fff','center',{f:HEAVY,w:'400',stroke:'#2a1a10',sw:6});btn(132,150,104,24,'WATCH AGAIN',()=>{sfx('blip');gt=0;vidEnd=false;},{size:10});btn(244,150,104,24,'BACK',back,{size:10,line:'#ffe27a'});}
-  else{txt(touchSeen?'tap to skip':'Space to skip',W-8,H-6.5,6.5,'#8d8798','right',{w:'800'});hits.push({x:0,y:0,w:W,h:H,fn:()=>{if(gt>.6)gt=len;}});}}
+  else{txt(touchSeen?'SKIP ▶':'Space to skip ▶',W-8,H-6.5,7,'#e9c46a','right',{w:'800'});hits.unshift({x:W-110,y:H-16,w:110,h:16,fn:()=>{if(gt>.6)gt=len;}});}}
 
 // ---------- quiz ----------
 function drawQuiz(){const ST=SETS[SET];ctx.drawImage(BG[ST.bg],0,0);const q=Q[G.cur],picked=G.pick!=null,ok=picked&&G.pick===q[4];

@@ -920,19 +920,25 @@ const WALT={name:'WALT',skin:'#e2a67e',skinS:'#c98c66',hair:'#8d8d92',hairH:'#b0
 // ----- Rectory Rally: office chairs, two laps -----
 MG.rally=function(level){
   const L=2300,LAPS=2,END=L*LAPS,PXS=140,ORD=['1st','2nd','3rd','4th','5th'],PTS=[600,450,320,220,150];
-  const m={name:'RECTORY RALLY',hint:'Two laps around the rectory on office chairs, against Fr. Crane, Fr. Enneking, Fr. Helmet and It\'s Tom. Fr. Hair-on waves the flags. '+(coarse?'Slide the bar to steer. PUSH spends a coffee for a burst, BRAKE slows down.':'Up and Down arrows steer. Shift or Space spends a coffee for a burst. Ctrl brakes.')+' Grab coffee, dodge the wet floor signs.',pad:'bar',brake:true,actLabel:'PUSH',
-    score:0,over:false,t:0,x:0,y:218,v:0,boost:0,cups:2,slow:0,place:5,fin:0,endT:0,obs:[],rs:[],nfin:0};
+  const m={name:'RECTORY RALLY',hint:'Two laps around the rectory on office chairs, against Fr. Crane, Fr. Enneking, Fr. Helmet and It\'s Tom. Fr. Hair-on waves the flags. '+(coarse?'Slide the bar to steer. PUSH spends a coffee for a burst, BRAKE slows down.':'Up and Down arrows steer. Shift or Space spends a coffee for a burst. Ctrl brakes.')+' Grab coffee and dodge the wet floor signs. The others will block you, sprint and leave a mess behind them, so save a coffee for the finish.',pad:'bar',brake:true,actLabel:'PUSH',
+    score:0,over:false,t:0,x:0,y:218,v:0,boost:0,cups:2,slow:0,place:5,fin:0,endT:0,obs:[],rs:[],nfin:0,blk:0};
   const r=rng(77+Math.floor(Math.random()*999));
-  [[DUNKEE,190,113,'#e9c46a'],[BEARDED,204,119,'#d8d8de'],[STACHE,232,109,'#8fd0ff'],[CRANE,246,123,'#ffe9a8']].forEach((a,i)=>m.rs.push({sp:a[0],y0:a[1],y:a[1],v0:a[2]*(1+level*.03),col:a[3],x:[44,16,-18,-46][i],ph:r()*6,fin:0,nap:0}));
-  for(let x=330;x<END-160;x+=120+r()*90){const k=['sign','box','cup','puddle','cup','sign'][Math.floor(r()*6)];m.obs.push({k,x,y:188+r()*58,hit:false});}
+  [[DUNKEE,190,116,'#e9c46a'],[BEARDED,204,122,'#d8d8de'],[STACHE,232,112,'#8fd0ff'],[CRANE,246,126,'#ffe9a8']].forEach((a,i)=>m.rs.push({sp:a[0],y0:a[1],y:a[1],v0:a[2]*(1+level*.03),col:a[3],x:[44,16,-18,-46][i],ph:r()*6,fin:0,nap:0,bst:0,drop:3+r()*4,spr:false}));
+  for(let x=330;x<END-160;x+=95+r()*75){const k=['sign','box','cup','puddle','cup','sign','box'][Math.floor(r()*7)];m.obs.push({k,x,y:188+r()*58,hit:false});}
   m.update=dt=>{m.t+=dt;if(m.t<1.3)return;m.boost-=dt;m.slow-=dt;
-    let ts=134;if(inp.brake)ts=55;if(m.slow>0)ts=50;if(m.boost>0)ts=215;if(m.fin)ts=40;m.v+=(ts-m.v)*Math.min(1,dt*(m.boost>0?7:3));m.x+=m.v*dt;
+    let ts=140;if(inp.brake)ts=55;if(m.slow>0)ts=50;if(m.boost>0)ts=215;if(m.fin)ts=40;m.v+=(ts-m.v)*Math.min(1,dt*(m.boost>0?7:3));m.x+=m.v*dt;
     m.y=clamp(m.y+inp.ay*115*dt,186,250);
     if(inp.act&&!m.fin){if(m.cups>0&&m.boost<=0){m.cups--;m.boost=1.15;m.slow=0;sfx('whoosh');fxPuff(PXS-12,m.y-4,7,'#efe6d2');}else if(m.cups<=0){sfx('puff');fxText('Out of coffee',PXS,m.y-52,'#ffe9a8',8);}}
     for(const o of m.obs){if(o.hit||Math.abs(o.x-m.x)>12||Math.abs(o.y-m.y)>9)continue;o.hit=true;
       if(o.k==='cup'){m.cups=Math.min(3,m.cups+1);m.score+=20;sfx('ding');fxText('Coffee! +20',PXS,m.y-52,'#7dffb0',9);}
       else{m.slow=o.k==='puddle'?.7:.95;m.boost=0;m.v*=.45;sfx('puff');shake=2;fxPuff(PXS+6,m.y-4,8,o.k==='box'?'#f6f1e2':'#8fd0ff');fxText(o.k==='box'?'Bulletins everywhere!':o.k==='sign'?'Wet floor!':'Splash!',PXS,m.y-52,'#ff8a7a',9);}}
-    for(const q of m.rs){if(q.fin){q.x+=40*dt;continue;}q.nap-=dt;if(q.nap<-4&&Math.random()<dt*.12)q.nap=.8;const d=q.x-m.x,rb=d>200?.88:d<-200?1.13:1;q.x+=q.v0*(1+.07*Math.sin(m.t*.8+q.ph))*rb*(q.nap>0?.45:1)*dt;q.y=q.y0+Math.sin(m.t*.6+q.ph)*5;if(q.x>=END){m.nfin++;q.fin=m.nfin;}}
+    m.blk-=dt;let near=null;for(const q of m.rs){const d=q.x-m.x;if(!q.fin&&d>0&&d<120&&(!near||d<near.x-m.x))near=q;}for(const q of m.rs){q.bt=(q.bt||0)+(q===near?dt:-dt*.5);if(q.bt<0)q.bt=0;if(q.bt>1.6)q.bt=-3;if(q.fin){q.x+=40*dt;continue;}q.bst-=dt;q.drop-=dt;const d=q.x-m.x,rb=d>170?.92:d<-170?1.12:1;
+      if(q.bst<-2.5&&Math.random()<dt*(d<0&&d>-160?.3:d<90?.15:.05)){q.bst=1;}if(!q.spr&&q.x>END-520){q.spr=true;q.bst=1.1;}
+      const qv=q.v0*(1+.06*Math.sin(m.t*.8+q.ph))*rb*(q.bst>0?1.4:1);q.x+=qv*dt;
+      const ty=q===near&&q.bt>0&&!m.fin?m.y:q.y0+Math.sin(m.t*.6+q.ph)*5;q.y=clamp(q.y+clamp(ty-q.y,-1,1)*42*dt,186,250);
+      if(d>0&&d<22&&Math.abs(q.y-m.y)<8&&m.v>qv&&!m.fin&&m.boost<=0){m.v=qv*.97;if(m.blk<=0){m.blk=2.5;fxText('Blocked!',PXS+10,m.y-52,'#ffe9a8',8);}}
+      if(q.drop<=0&&d>50&&d<210&&q.x<END-300){q.drop=6+Math.random()*5;m.obs.push({k:Math.random()<.5?'box':'puddle',x:q.x-16,y:q.y,hit:false});}
+      if(q.x>=END){m.nfin++;q.fin=m.nfin;}}
     if(!m.fin){m.place=1+m.rs.filter(q=>q.fin||q.x>m.x).length;
       if(m.x>=END||m.t>95){m.nfin++;m.fin=m.place;const p=PTS[m.fin-1];m.score+=p;m.endT=1.8;fxText(ORD[m.fin-1]+' place!  +'+p,240,96,'#ffe27a',14);if(m.fin<3){fxStars(PXS,m.y-30,14);yayN=3;sfx('yay');}else sfx('good');}}
     else{m.endT-=dt;if(m.endT<=0)m.over=true;}
@@ -941,7 +947,7 @@ MG.rally=function(level){
     person(sx,y-7,sp,Object.assign({s:.8,t:m.t},o));
     ctx.fillStyle='#3a3642';rr(sx-11,y-14,22,6,2.5);ctx.fill();ctx.fillStyle='#55505e';ctx.fillRect(sx-1.2,y-8,2.4,5);ctx.fillRect(sx-10,y-3.5,20,2);ctx.fillStyle='#17171c';for(const k of[-9,0,9]){circ(sx+k,y,2.2);ctx.fill();}};
   m.draw=()=>{const cam=m.x-PXS;
-    ctx.fillStyle='#9fd3f2';ctx.fillRect(0,22,W,100);ctx.fillStyle='#c9e8fa';ctx.fillRect(0,92,W,30);
+    ctx.fillStyle='#9fd3f2';ctx.fillRect(0,22,W,100);ctx.fillStyle='#c9e8fa';ctx.fillRect(0,92,W,50);
     // far row: rectory, church and hall going by
     for(let i=-1;i<3;i++){const bx=i*360-((cam*.45)%360);
       ctx.fillStyle='#d9c7a3';ctx.fillRect(bx+20,84,90,60);ctx.fillStyle='#8a3a2a';ctx.beginPath();ctx.moveTo(bx+14,84);ctx.lineTo(bx+65,62);ctx.lineTo(bx+116,84);ctx.fill();ctx.fillStyle='#6b8fb0';for(let k=0;k<3;k++)ctx.fillRect(bx+30+k*26,100,14,16);
@@ -960,7 +966,7 @@ MG.rally=function(level){
       else if(o.k==='puddle'){ctx.fillStyle='rgba(143,208,255,.75)';ell(sx,o.y,14,4.5);ctx.fill();ctx.fillStyle='rgba(255,255,255,.6)';ell(sx-4,o.y-1,4,1);ctx.fill();}
       else if(o.k==='sign'){ctx.save();ctx.translate(sx,o.y);if(o.hit)ctx.rotate(1.3);ctx.fillStyle='#ffd23f';ctx.beginPath();ctx.moveTo(-7,0);ctx.lineTo(0,-20);ctx.lineTo(7,0);ctx.fill();ctx.fillStyle='#2a1a10';ctx.fillRect(-.8,-14,1.6,7);ctx.fillRect(-.8,-5.5,1.6,1.6);ctx.restore();}
       else{ctx.save();ctx.translate(sx,o.y);if(o.hit)ctx.rotate(.5);ctx.fillStyle='#b98a55';rr(-9,-14,18,14,1.5);ctx.fill();ctx.fillStyle='#9a6f40';ctx.fillRect(-9,-8,18,1.5);ctx.fillStyle='#f6f1e2';ctx.fillRect(-6,-17,12,3);ctx.restore();}}});}
-    for(const q of m.rs){const sx=q.x-cam;if(sx>-40&&sx<W+40)ents.push({y:q.y,d:()=>chair(sx,q.y,q.sp,{pose:q.fin?'cheer':q.nap>0?'idle':'push',face:q.fin?'happy':'smile',seed:q.ph})});}
+    for(const q of m.rs){const sx=q.x-cam;if(sx>-40&&sx<W+40)ents.push({y:q.y,d:()=>chair(sx,q.y,q.sp,{pose:q.fin?'cheer':'push',face:q.fin?'happy':q.bst>0?'grin':'smile',seed:q.ph})});}
     ents.push({y:m.y,d:()=>{if(m.boost>0){ctx.fillStyle='rgba(255,255,255,.5)';for(let i=0;i<4;i++)ctx.fillRect(PXS-22-i*9-((m.t*200)%9),m.y-26+i*6,7,1.5);}chair(PXS,m.y,LAWYER,{pose:m.fin?'cheer':m.slow>0?'panic':'push',face:m.fin?'happy':m.slow>0?'shock':m.boost>0?'grin':'smile',hat:LH()});ctx.fillStyle='#ffe27a';ctx.beginPath();ctx.moveTo(PXS-4,m.y-58+Math.sin(m.t*6)*1.5);ctx.lineTo(PXS+4,m.y-58+Math.sin(m.t*6)*1.5);ctx.lineTo(PXS,m.y-53+Math.sin(m.t*6)*1.5);ctx.fill();}});
     ents.sort((a,b)=>a.y-b.y).forEach(e=>e.d());
     drawFx();

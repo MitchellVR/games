@@ -357,6 +357,8 @@ Object.assign(SFX,{
   good(){tone(660,.16,'triangle',.11);tone(880,.22,'triangle',.11,.09);tone(1320,.3,'sine',.07,.18);},
   bad(){tone(300,.22,'sine',.12,0,-90);tone(220,.3,'triangle',.08,.08,-60);},
   whoosh(){noise(.22,.09,500,2400);},
+  stamp(){noise(.03,.1,5200);tone(900,.03,'triangle',.05);noise(.09,.3,1500,260,.09);tone(105,.2,'sine',.34,.09,-55);tone(62,.26,'triangle',.2,.1,-22);noise(.05,.06,3800,0,.26);},
+  slip(){noise(.16,.035,900,2600);},
   ding(){tone(1047,.25,'sine',.13);tone(1568,.4,'sine',.09,.07);},
   splash(){noise(.7,.28,1600,300);tone(180,.3,'sine',.12,0,-80);},
   puff(){noise(.15,.06,700,300);},
@@ -1039,13 +1041,13 @@ MG.stamp=function(level){
   const m={name:'RUBBER STAMP RUSH',hint:'Petitions ride the belt past Fr. Helmet. '+(coarse?'Press STAMP':'Press Shift or Space')+' when a petition is under the stamp. Do not approve the grocery list.',pad:null,actLabel:'STAMP',
     score:0,over:false,t:0,papers:[],sent:0,next:.5,down:0,streak:0,done:0,face:0,oops:0};
   m.update=dt=>{m.t+=dt;m.face-=dt;m.oops-=dt;const v=78+level*14+m.sent*1.2;
-    m.next-=dt;if(m.next<=0&&m.sent<TOTAL){m.sent++;let good=Math.random()<.55;if(m.run>=2)good=false;if(m.run<=-2)good=true;m.run=good?Math.max(1,(m.run||0)+1):Math.min(-1,(m.run||0)-1);const j=pick(JUNK);m.papers.push({x:-30,good,st:0,label:good?'PETITION':j[0],col:good?'#f6f1e2':j[1],seen:false});m.next=rand(.95,1.5)*78/v+.25;}
-    for(const p of m.papers){p.x+=v*dt;if(!p.seen&&p.x>SX+34){p.seen=true;if(p.good&&!p.st){m.streak=0;fxText('Missed one',SX+40,BY-50,'#ffe9a8',8);}}}
+    m.next-=dt;if(m.next<=0&&m.sent<TOTAL){m.sent++;let good=Math.random()<.55;if(m.run>=2)good=false;if(m.run<=-2)good=true;m.run=good?Math.max(1,(m.run||0)+1):Math.min(-1,(m.run||0)-1);const j=pick(JUNK);m.papers.push({x:-30,good,st:0,label:good?'PETITION':j[0],col:good?'#f6f1e2':j[1],seen:false});sfx('slip');m.next=rand(.95,1.5)*78/v+.25;}
+    for(const p of m.papers){p.x+=v*dt;if(!p.seen&&p.x>SX+34){p.seen=true;if(p.good&&!p.st){m.streak=0;fxText('Missed one',SX+40,BY-50,'#ffe9a8',8);tone(420,.18,'sine',.06,0,-140);}}}
     const before=m.papers.length;m.papers=m.papers.filter(p=>p.x<W+40);m.done+=before-m.papers.length;
     if(m.down>0){m.down+=dt*9;if(m.down>=2)m.down=0;}
     if(inp.act&&m.down===0){m.down=.01;let hit=null,bd=24;for(const p of m.papers){const d=Math.abs(p.x-SX);if(d<bd&&!p.st){bd=d;hit=p;}}
-      if(hit){hit.st=1;hit.off=hit.x-SX;if(hit.good){m.streak++;const pts=(bd<7?120:80)+10*Math.min(m.streak-1,5);m.score+=pts;fxText((bd<7?'Dead centre  +':'+')+pts,SX,BY-56,'#7dffb0',10);sfx('bump');m.face=.6;}else{m.streak=0;m.score-=50;fxText('You approved the '+hit.label.toLowerCase()+'!  -50',SX,BY-56,'#ff8a7a',9);sfx('bad');m.oops=.9;}shake=1.5;}
-      else{m.streak=0;sfx('puff');fxPuff(SX,BY-8,5,'#7a3fa0');}}
+      if(hit){hit.st=1;hit.off=hit.x-SX;if(hit.good){m.streak++;const pts=(bd<7?120:80)+10*Math.min(m.streak-1,5);m.score+=pts;fxText((bd<7?'Dead centre  +':'+')+pts,SX,BY-56,'#7dffb0',10);sfx('stamp');tone(bd<7?1319:988,.2,'sine',.07,.2);if(bd<7)tone(1760,.3,'sine',.06,.29);m.face=.6;}else{m.streak=0;m.score-=50;fxText('You approved the '+hit.label.toLowerCase()+'!  -50',SX,BY-56,'#ff8a7a',9);sfx('stamp');tone(300,.22,'sine',.12,.22,-90);tone(220,.3,'triangle',.08,.3,-60);m.oops=.9;}shake=1.5;}
+      else{m.streak=0;sfx('stamp');fxPuff(SX,BY-8,5,'#7a3fa0');}}
     if(m.sent>=TOTAL&&!m.papers.length)m.over=true;
   };
   m.draw=()=>{ctx.drawImage(BG.study,0,0);
@@ -1105,10 +1107,10 @@ const WALT={name:'WALT',skin:'#e2a67e',skinS:'#c98c66',hair:'#8d8d92',hairH:'#b0
 MG.rally=function(level){
   const L=2300,LAPS=2,END=L*LAPS,PXS=140,ORD=['1st','2nd','3rd','4th','5th'],PTS=[600,450,320,220,150];
   const m={name:'RECTORY RALLY',hint:'Two laps around the rectory on office chairs, against Fr. Crane, Fr. Enneking, Fr. Helmet and It\'s Tom. Fr. Hair-on waves the flags. '+(coarse?'Slide the bar to steer. PUSH spends a coffee for a burst, BRAKE slows down.':'Up and Down arrows steer. Shift or Space spends a coffee for a burst. Ctrl brakes.')+' Grab coffee, dodge the wet floor signs, and save a coffee for the finish.',pad:'bar',brake:true,actLabel:'PUSH',
-    score:0,over:false,t:0,x:0,y:218,v:0,boost:0,cups:2,slow:0,place:5,fin:0,endT:0,obs:[],rs:[],nfin:0,blk:0};
+    score:0,over:false,t:0,x:0,y:218,v:0,boost:0,cups:1,slow:0,place:5,fin:0,endT:0,obs:[],rs:[],nfin:0,blk:0};
   const r=rng(77+Math.floor(Math.random()*999));
-  [[DUNKEE,190,116,'#e9c46a'],[BEARDED,204,122,'#d8d8de'],[STACHE,232,112,'#8fd0ff'],[CRANE,246,126,'#ffe9a8']].forEach((a,i)=>m.rs.push({sp:a[0],y0:a[1],y:a[1],v0:a[2]*(1+level*.03),col:a[3],x:[44,16,-18,-46][i],ph:r()*6,fin:0,nap:0,bst:0,drop:3+r()*4,spr:false}));
-  for(let x=330;x<END-160;x+=95+r()*75){const k=['sign','box','cup','puddle','cup','sign','box'][Math.floor(r()*7)];m.obs.push({k,x,y:188+r()*58,hit:false});}
+  [[DUNKEE,190,133,'#e9c46a'],[BEARDED,204,137,'#d8d8de'],[STACHE,232,130,'#8fd0ff'],[CRANE,246,141,'#ffe9a8']].forEach((a,i)=>m.rs.push({sp:a[0],y0:a[1],y:a[1],v0:a[2]*(1+level*.03),col:a[3],x:[44,16,-18,-46][i],ph:r()*6,fin:0,nap:0,bst:0,drop:3+r()*4,spr:false}));
+  for(let x=330;x<END-160;x+=80+r()*60){const k=['sign','box','cup','puddle','cup','sign','box'][Math.floor(r()*7)];m.obs.push({k,x,y:188+r()*58,hit:false});}
   m.update=dt=>{m.t+=dt;if(m.t<1.3)return;m.boost-=dt;m.slow-=dt;
     let ts=140;if(inp.brake)ts=55;if(m.slow>0)ts=50;if(m.boost>0)ts=215;if(m.fin)ts=40;m.v+=(ts-m.v)*Math.min(1,dt*(m.boost>0?7:3));m.x+=m.v*dt;
     m.y=clamp(m.y+inp.ay*115*dt,186,250);
@@ -1116,8 +1118,8 @@ MG.rally=function(level){
     for(const o of m.obs){if(o.hit||Math.abs(o.x-m.x)>12||Math.abs(o.y-m.y)>9)continue;o.hit=true;
       if(o.k==='cup'){m.cups=Math.min(3,m.cups+1);m.score+=20;sfx('ding');fxText('Coffee! +20',PXS,m.y-52,'#7dffb0',9);}
       else{m.slow=o.k==='puddle'?.7:.95;m.boost=0;m.v*=.45;sfx('puff');shake=2;fxPuff(PXS+6,m.y-4,8,o.k==='box'?'#f6f1e2':'#8fd0ff');fxText(o.k==='box'?'Bulletins everywhere!':o.k==='sign'?'Wet floor!':'Splash!',PXS,m.y-52,'#ff8a7a',9);}}
-    m.blk-=dt;let near=null;for(const q of m.rs){const d=q.x-m.x;if(!q.fin&&d>0&&d<120&&(!near||d<near.x-m.x))near=q;}for(const q of m.rs){q.bt=(q.bt||0)+(q===near?dt:-dt*.5);if(q.bt<0)q.bt=0;if(q.bt>1.6)q.bt=-3;if(q.fin){q.x+=40*dt;continue;}q.bst-=dt;q.drop-=dt;const d=q.x-m.x,rb=d>170?.92:d<-170?1.12:1;
-      if(q.bst<-2.5&&Math.random()<dt*(d<0&&d>-160?.3:d<90?.15:.05)){q.bst=1;}if(!q.spr&&q.x>END-520){q.spr=true;q.bst=1.1;}
+    m.blk-=dt;let near=null;for(const q of m.rs){const d=q.x-m.x;if(!q.fin&&d>0&&d<120&&(!near||d<near.x-m.x))near=q;}for(const q of m.rs){q.bt=(q.bt||0)+(q===near?dt:-dt*.5);if(q.bt<0)q.bt=0;if(q.bt>1.6)q.bt=-3;if(q.fin){q.x+=40*dt;continue;}q.bst-=dt;q.drop-=dt;const d=q.x-m.x,rb=d>170?.95:d<-170?1.14:1;
+      if(q.bst<-2.5&&Math.random()<dt*(d<0&&d>-160?.3:d<90?.15:.05)){q.bst=1;}if(!q.spr&&q.x>END-520){q.spr=true;q.bst=1.6;}
       const qv=q.v0*(1+.06*Math.sin(m.t*.8+q.ph))*rb*(q.bst>0?1.4:1);q.x+=qv*dt;
       const ty=q===near&&q.bt>0&&!m.fin?m.y:q.y0+Math.sin(m.t*.6+q.ph)*5;q.y=clamp(q.y+clamp(ty-q.y,-1,1)*42*dt,186,250);
       if(d>0&&d<22&&Math.abs(q.y-m.y)<8&&m.v>qv&&!m.fin&&m.boost<=0){m.v=qv*.97;if(m.blk<=0){m.blk=2.5;fxText('Blocked!',PXS+10,m.y-52,'#ffe9a8',8);}}

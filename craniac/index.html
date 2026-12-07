@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Craniac</title>
+<style>
+html,body{margin:0;height:100%;background:#07060a;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{display:block;position:fixed;left:0;top:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+'use strict';
+/* =========================================================
+   CRANIAC - So You Want to Be a Canon Lawyer?
+   Characters use the avatar style of We're Under Attack.
+   Logical screen 480x270.
+   ========================================================= */
+const HIT=3; // hammer taps per second
+const W=480,H=270;
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const low=document.createElement('canvas');low.width=W;low.height=H;const L=low.getContext('2d');
+let DPR=1,S=1,OX=0,OY=0;
+function fit(){
+  DPR=Math.min(window.devicePixelRatio||1,3);
+  const cw=innerWidth,ch=innerHeight;
+  cv.width=Math.round(cw*DPR);cv.height=Math.round(ch*DPR);
+  cv.style.width=cw+'px';cv.style.height=ch+'px';
+  S=Math.min(cv.width/W,cv.height/H);OX=(cv.width-W*S)/2;OY=(cv.height-H*S)/2;
+}
+addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,250));fit();
+
+// ---------- utils ----------
+const rand=(a,b)=>a+Math.random()*(b-a);
+const ri=(a,b)=>Math.floor(rand(a,b+1));
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function mk(w=W,h=H){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
+function P(g,x,y,w,h,c){g.fillStyle=c;g.fillRect(Math.floor(x),Math.floor(y),w,h);}
+function pline(g,x0,y0,x1,y1,c,t=1){const n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0))|0;g.fillStyle=c;for(let i=0;i<=n;i++){const k=n?i/n:0;g.fillRect(Math.round(x0+(x1-x0)*k),Math.round(y0+(y1-y0)*k),t,t);}}
+// hi-res helpers (ctx, logical coords)
+function rr(x,y,w,h,r){ctx.beginPath();r=Math.min(r,w/2,h/2);ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function circ(x,y,r){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);}
+function ell(x,y,rx,ry){ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);}
+function F(c){ctx.fillStyle=c;ctx.fill();}
+function SK(c,w){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke();}
+const FONT="'Trebuchet MS','Segoe UI',system-ui,-apple-system,sans-serif";
+const HEAVY="Impact,'Haettenschweiler','Arial Black','Segoe UI Black',sans-serif";
+function txt(s,x,y,size,col,align='center',o={}){
+  ctx.font=`${o.w||'700'} ${size}px ${o.f||FONT}`;ctx.textAlign=align;ctx.textBaseline='middle';
+  if(o.stroke){ctx.lineJoin='round';ctx.lineWidth=o.sw||size*.2;ctx.strokeStyle=o.stroke;ctx.strokeText(s,x,y);}
+  ctx.fillStyle=col;ctx.fillText(s,x,y);
+}
+function wrap(s,maxW,size,f){ctx.font=`700 ${size}px ${f||FONT}`;const out=[];let line='';for(const w of s.split(' ')){const t=line?line+' '+w:w;if(ctx.measureText(t).width>maxW&&line){out.push(line);line=w;}else line=t;}if(line)out.push(line);return out;}
+
+// ---------- characters ----------
+function drawHead(sp,face,t,o={}){
+  if(sp.calm)face=(face==='smile'||face==='grin'||face==='happy')?'smile':'flat';
+  const sq=sp.square;
+  // back hair
+  if(sp.style==='curly'){ctx.fillStyle=sp.hair;for(const [a,r] of [[-2.6,5.5],[-0.55,5.5],[-2.9,4.6],[-0.25,4.6]]){circ(Math.cos(a)*12.5,Math.sin(a)*12.5+1,r);ctx.fill();}}
+  if(sp.style==='wavy'){ctx.fillStyle=sp.hair;rr(-15.5,-12,31,20,8);ctx.fill();}
+  // ears
+  ctx.fillStyle=sp.skin;circ(sq?-14:-13.6,1,3.2);ctx.fill();circ(sq?14:13.6,1,3.2);ctx.fill();
+  ctx.fillStyle=sp.skinS;circ(sq?14:13.6,1,1.6);ctx.fill();circ(sq?-14:-13.6,1,1.6);ctx.fill();
+  // face shape
+  if(sq)rr(-14,-14,28,28,6);else ell(0,0,13.6,14.2);
+  const gr=ctx.createLinearGradient(-14,0,14,0);gr.addColorStop(0,sp.skin);gr.addColorStop(.65,sp.skin);gr.addColorStop(1,sp.skinS);
+  ctx.fillStyle=gr;ctx.fill();
+  ctx.save();if(sq)rr(-14,-14,28,28,6);else ell(0,0,13.6,14.2);ctx.clip();
+  if(sp.stubble){ctx.fillStyle='rgba(50,35,35,.17)';ctx.beginPath();ctx.ellipse(0,9,14,9,0,0,Math.PI*2);ctx.fill();}
+  if(sp.beard){ctx.fillStyle=sp.beard;ctx.beginPath();const bY=sp.beardY||0;ctx.moveTo(-15,-2+bY);ctx.lineTo(-11,-1+bY);ctx.quadraticCurveTo(0,4+bY,11,-1+bY);ctx.lineTo(15,-2+bY);ctx.lineTo(15,16);ctx.lineTo(-15,16);ctx.closePath();ctx.fill();
+    if(sp.beard[0]==='#'){ctx.fillStyle='rgba(0,0,0,.12)';ctx.fillRect(4,-2,12,18);}}
+  if(!sp.noBlush){ctx.fillStyle='rgba(255,120,110,.22)';circ(-8,4,2.6);ctx.fill();circ(8,4,2.6);ctx.fill();}
+  ctx.restore();
+  if(o.back){ctx.fillStyle=sp.hair;ell(0,-1.5,14.4,13.6);ctx.fill();for(const [x,y,r] of [[-13,-7,4.2],[-10.5,-12,4.6],[-6,-15.5,4.8],[-1,-17,5],[4.5,-16,4.8],[9.5,-13,4.6],[13,-8,4.2],[-14.5,-2,3.6],[14.5,-2,3.6],[-12,5,4],[12,5,4],[-7,9.5,4.2],[7,9.5,4.2],[0,11,4.4],[-5,-4,5],[5,-3,5],[0,3,5]]){circ(x,y,r);ctx.fill();}ctx.fillStyle=sp.hairH;for(const [x,y] of [[-7,-16],[-1.5,-18.5],[4,-17],[9,-14],[-11,-12],[12,-8.5],[-2,-9],[4,-6],[-6,-2],[2,1],[-9,5],[8,4],[-3,8],[5,10],[-12,-4],[11,-1]]){circ(x,y,1.3);ctx.fill();}return;}
+  if(sp.lines){ctx.strokeStyle='rgba(150,95,75,.45)';ctx.lineWidth=.7;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-5,-9.6);ctx.quadraticCurveTo(0,-10.4,5,-9.6);ctx.moveTo(-4,-11.6);ctx.quadraticCurveTo(0,-12.2,4,-11.6);ctx.moveTo(-10.6,-.5);ctx.lineTo(-12,.4);ctx.moveTo(-10.6,.8);ctx.lineTo(-11.8,2);ctx.moveTo(10.6,-.5);ctx.lineTo(12,.4);ctx.moveTo(10.6,.8);ctx.lineTo(11.8,2);ctx.moveTo(-5.6,4.6);ctx.quadraticCurveTo(-6.6,7,-5.4,9);ctx.moveTo(5.6,4.6);ctx.quadraticCurveTo(6.6,7,5.4,9);ctx.stroke();}
+  // eyes
+  const blink=(Math.floor((t+(o.seed||0))*10)%37)===0;
+  const ey=-1;
+  if(face==='dizzy'){ctx.strokeStyle='#2a2220';ctx.lineWidth=1.2;for(const ex of[-5,5]){ctx.beginPath();ctx.moveTo(ex-2,ey-2);ctx.lineTo(ex+2,ey+2);ctx.moveTo(ex+2,ey-2);ctx.lineTo(ex-2,ey+2);ctx.stroke();}}
+  else if(blink||face==='happy'){ctx.strokeStyle='#2a2220';ctx.lineWidth=1.3;ctx.lineCap='round';for(const ex of[-5,5]){ctx.beginPath();if(face==='happy')ctx.arc(ex,ey+1,2,Math.PI*1.1,Math.PI*1.9);else{ctx.moveTo(ex-1.8,ey);ctx.lineTo(ex+1.8,ey);}ctx.stroke();}}
+  else{const big=face==='shock'||face==='panic';for(const ex of[-5,5]){ctx.fillStyle='#2a2220';ell(ex,ey,big?2:1.6,big?2.8:2.4);ctx.fill();ctx.fillStyle='#fff';circ(ex+.6,ey-.9,.6);ctx.fill();}}
+  // brows
+  ctx.strokeStyle=sp.style==='bald'?'#333':sp.hair;ctx.lineWidth=1.4;ctx.lineCap='round';
+  const bt=face==='sad'?1:face==='angry'?-1:face==='shock'||face==='panic'?0:0,by=face==='shock'||face==='panic'?-7.5:-6;
+  ctx.beginPath();ctx.moveTo(-7.5,by-bt);ctx.lineTo(-3,by+bt);ctx.moveTo(7.5,by-bt);ctx.lineTo(3,by+bt);ctx.stroke();
+  // nose
+  ctx.strokeStyle=sp.skinS;ctx.lineWidth=1.1;ctx.beginPath();ctx.arc(0,3,1.4,0.2,Math.PI-0.2);ctx.stroke();
+  // mouth
+  const my=sp.beard?7.5:8;
+  ctx.lineWidth=sp.beard?1.6:1.3;ctx.strokeStyle=sp.beard?'#3f150c':'#7a3a30';ctx.fillStyle=sp.beard?'#3f150c':'#6a2a24';
+  if(face==='shock'||face==='panic'){ell(0,my+.5,2.2,2.8);ctx.fill();}
+  else if(face==='grin'||face==='happy'){ctx.beginPath();ctx.moveTo(-4,my-1);ctx.quadraticCurveTo(0,my+5,4,my-1);ctx.closePath();ctx.fill();ctx.fillStyle='#fff';ctx.fillRect(-3,my-1,6,1.2);}
+  else if(face==='sad'){ctx.beginPath();ctx.arc(0,my+3,3,Math.PI*1.15,Math.PI*1.85);ctx.stroke();}
+  else if(face==='flat'){ctx.beginPath();ctx.moveTo(-2.5,my);ctx.lineTo(2.5,my);ctx.stroke();}
+  else{ctx.beginPath();ctx.arc(0,my-2,3,Math.PI*.2,Math.PI*.8);ctx.stroke();}
+  if(sp.beard&&sp.name==='ETHAN'){ctx.fillStyle='#7a4c2c';rr(-5,my-3.2,10,1.8,.9);ctx.fill();}
+  if(sp.stache){ctx.fillStyle=sp.stache;ctx.beginPath();ctx.moveTo(0,my-5);ctx.quadraticCurveTo(-4,my-6.6,-7.5,my-1.6);ctx.quadraticCurveTo(-3.5,my-1.6,0,my-2.4);ctx.quadraticCurveTo(3.5,my-1.6,7.5,my-1.6);ctx.quadraticCurveTo(4,my-6.6,0,my-5);ctx.fill();}
+  // glasses
+  if(sp.glasses==='half'){ctx.fillStyle='rgba(215,235,255,.18)';rr(-10.8,-4,8.8,5.8,1.4);ctx.fill();rr(2,-4,8.8,5.8,1.4);ctx.fill();ctx.strokeStyle='#9a9fa8';ctx.lineWidth=.6;rr(-10.8,-4,8.8,5.8,1.4);ctx.stroke();rr(2,-4,8.8,5.8,1.4);ctx.stroke();ctx.strokeStyle='#1d1d22';ctx.lineWidth=1.5;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-10.8,-3.8);ctx.lineTo(-2,-3.8);ctx.moveTo(2,-3.8);ctx.lineTo(10.8,-3.8);ctx.moveTo(-2,-3.2);ctx.lineTo(2,-3.2);ctx.moveTo(-10.8,-3.6);ctx.lineTo(-13.8,-3);ctx.moveTo(10.8,-3.6);ctx.lineTo(13.8,-3);ctx.stroke();}
+  else if(sp.glasses==='thin'){ctx.fillStyle='rgba(215,235,255,.16)';rr(-10.6,-3.8,8.6,5.4,1.3);ctx.fill();rr(2,-3.8,8.6,5.4,1.3);ctx.fill();ctx.strokeStyle='#8d929c';ctx.lineWidth=.75;rr(-10.6,-3.8,8.6,5.4,1.3);ctx.stroke();rr(2,-3.8,8.6,5.4,1.3);ctx.stroke();ctx.beginPath();ctx.moveTo(-2,-2);ctx.quadraticCurveTo(0,-3,2,-2);ctx.moveTo(-10.6,-2);ctx.lineTo(-13.8,-2.6);ctx.moveTo(10.6,-2);ctx.lineTo(13.8,-2.6);ctx.stroke();}
+  else if(sp.glasses){ctx.fillStyle='rgba(210,235,255,.22)';rr(-11,-4.5,9,7,2);ctx.fill();rr(2,-4.5,9,7,2);ctx.fill();
+    ctx.strokeStyle='#1d1d1f';ctx.lineWidth=1.3;rr(-11,-4.5,9,7,2);ctx.stroke();rr(2,-4.5,9,7,2);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(-2,-2);ctx.lineTo(2,-2);ctx.stroke();ctx.beginPath();ctx.moveTo(-11,-2);ctx.lineTo(-14,-3);ctx.moveTo(11,-2);ctx.lineTo(14,-3);ctx.stroke();}
+  // front hair
+  ctx.fillStyle=sp.hair;
+  switch(sp.style){
+    case'curly':{
+      ctx.beginPath();ctx.ellipse(0,-8,14.5,8.5,0,Math.PI,0);ctx.fill();
+      const pts=[[-13,-7,4.2],[-10.5,-12,4.6],[-6,-15.5,4.8],[-1,-17,5],[4.5,-16,4.8],[9.5,-13,4.6],[13,-8,4.2],[-14.5,-2,3.2],[14.5,-2,3.2],[-3,-12,4],[3,-12.5,4]];
+      for(const [x,y,r] of pts){circ(x,y,r);ctx.fill();}
+      ctx.fillStyle=sp.hairH;for(const [x,y] of [[-7,-16],[-1.5,-18.5],[4,-17],[9,-14],[-11,-12],[12,-8.5],[-2,-13],[3.5,-13.5]]){circ(x,y,1.3);ctx.fill();}
+      break;}
+    case'flat':{
+      rr(-15,-19,30,10,3);ctx.fill();rr(-15,-12,4,9,2);ctx.fill();rr(11,-12,4,8,2);ctx.fill();
+      ctx.fillStyle=sp.hairH;rr(-12,-18.5,22,2,1);ctx.fill();break;}
+    case'side':{
+      ctx.beginPath();ctx.moveTo(-14.5,-2);ctx.quadraticCurveTo(-16,-17,0,-17);ctx.quadraticCurveTo(15,-17,14.5,-3);ctx.quadraticCurveTo(6,-11,-4,-8);ctx.quadraticCurveTo(-10,-7,-14.5,-2);ctx.fill();
+      ctx.fillStyle=sp.hairH;rr(-6,-15.5,12,1.5,.7);ctx.fill();break;}
+    case'spiky':{
+      ctx.beginPath();ctx.moveTo(-14.5,-1);for(let i=0;i<=7;i++){const a=Math.PI+i*Math.PI/7;const r=i%2?21:14;ctx.lineTo(Math.cos(a)*r*0.95,Math.sin(a)*r-3);}ctx.lineTo(14.5,-1);ctx.quadraticCurveTo(0,-11,-14.5,-1);ctx.fill();break;}
+    case'buzz':{ctx.globalAlpha=.85;ctx.beginPath();ctx.ellipse(0,-3,14,12.5,0,Math.PI*1.05,Math.PI*1.95);ctx.quadraticCurveTo(0,-10,-13.4,-6);ctx.fill();ctx.globalAlpha=1;break;}
+    case'wavy':{
+      ctx.beginPath();ctx.ellipse(0,-8,15,9.5,0,Math.PI,0);ctx.fill();
+      for(const [x,y,r] of [[-12,-6,5],[-6,-13,5.5],[1,-15,5.5],[8,-13,5.5],[13,-6,5]]){circ(x,y,r);ctx.fill();}
+      ctx.fillStyle=sp.hairH;rr(-7,-15,6,1.5,.7);ctx.fill();rr(3,-14,6,1.5,.7);ctx.fill();break;}
+    case'short':{ctx.beginPath();ctx.ellipse(0,-6,14.6,10.5,0,Math.PI,0);ctx.quadraticCurveTo(8,-9,0,-8);ctx.quadraticCurveTo(-8,-9,-14.6,-6);ctx.fill();break;}
+    case'crop':{ctx.beginPath();ctx.ellipse(0,-6,14.4,10.8,0,Math.PI,0);for(const [x,y] of [[11.5,-9.6],[8.5,-7.8],[5,-10.6],[1.5,-8.4],[-2.5,-10.8],[-6.5,-8.6],[-10.5,-10],[-14.4,-6]])ctx.lineTo(x,y);ctx.fill();ctx.fillStyle=sp.hairH;rr(-8,-15.2,9,1.4,.7);ctx.fill();rr(3,-14.2,6,1.2,.6);ctx.fill();break;}
+    case'bald':{ctx.fillStyle='rgba(255,255,255,.25)';ell(-4,-9,4,2);ctx.fill();break;}
+    case'cap':{ctx.beginPath();ctx.ellipse(0,-6,14.6,9.5,0,Math.PI,0);ctx.fill();ctx.fillStyle=sp.cap;ctx.beginPath();ctx.ellipse(0,-8,14.8,10,0,Math.PI,0);ctx.fill();rr(-2,-9,22,3.5,1.7);ctx.fill();ctx.fillStyle='#fff';circ(0,-17.5,1.4);ctx.fill();break;}
+  }
+  if(o.hat==='biretta'){ctx.fillStyle='#17171c';rr(-11.5,-24,23,11,2);ctx.fill();ctx.fillStyle='#2b2b34';for(const x of[-7,0,7]){ctx.beginPath();ctx.moveTo(x-1.6,-24);ctx.quadraticCurveTo(x,-29.5,x+1.6,-24);ctx.fill();}ctx.fillStyle='#1f8a4c';circ(0,-29,3.2);ctx.fill();ctx.fillStyle='#57c98a';circ(-.9,-30,1.2);ctx.fill();ctx.fillStyle='rgba(255,255,255,.08)';ctx.fillRect(-11.5,-15,23,1);}
+  if(o.hat==='zucchetto'){ctx.fillStyle='#c02a8c';ctx.beginPath();ctx.ellipse(0,-11.2,8.6,5.6,0,Math.PI,0);ctx.fill();ctx.fillStyle='#d94aa6';rr(-4,-15.6,5,1.1,.5);ctx.fill();ctx.fillStyle='#c02a8c';rr(-.6,-18,1.2,1.6,.5);ctx.fill();}
+  if(o.wet){ctx.fillStyle='rgba(120,190,255,.85)';for(let i=0;i<5;i++){const k=((t*1.3+i*.37)%1);ell(-10+i*5,-6+k*24,1,1.6+k);ctx.fill();}}
+  if(o.foam){ctx.fillStyle='#fffaf0';for(const [x,y,r] of [[-6,-14,4],[2,-16,5],[8,-12,3.6],[-10,2,3],[11,5,3.4],[0,11,3],[5,-6,2.4]]){circ(x,y,r);ctx.fill();}ctx.fillStyle='rgba(255,250,240,.7)';ctx.fillRect(-9,4,2,6);ctx.fillRect(6,8,2,7);}
+}
+function capsule(x0,y0,ang,len,w,col){ctx.save();ctx.translate(x0,y0);ctx.rotate(ang);rr(-w/2,-w/2,w,len+w/2,w/2);ctx.fillStyle=col;ctx.fill();ctx.restore();}
+function armEnd(x0,y0,ang,len){return[x0-Math.sin(ang)*len,y0+Math.cos(ang)*len];}
+// feet at (x,y)
+function person(x,y,sp,o={}){
+  const s=o.s||1,t=o.t||0,pose=o.pose||'idle';
+  let face=o.face||(pose==='panic'?'panic':'smile');
+  ctx.save();ctx.translate(x,y);ctx.scale(s,s);
+  ctx.fillStyle='rgba(0,0,0,.28)';ell(0,0,sp.bw*.85,3);ctx.fill();
+  let bob=0;
+  if(pose==='idle'||pose==='hold'||pose==='phone')bob=Math.sin(t*3+(o.seed||0))*.6;
+  if(pose==='run'||pose==='walk')bob=-Math.abs(Math.sin(t*(pose==='run'?14:9)))*1.6;
+  if(pose==='panic')bob=-Math.abs(Math.sin(t*16))*1.5;
+  if(pose==='cheer'||pose==='jump')bob=-Math.abs(Math.sin(t*6+(o.seed||0)))*(pose==='jump'?6:2.5);
+  // legs
+  const sw=(pose==='run'||pose==='walk')?Math.sin(t*(pose==='run'?14:9)):0;
+  const bw=sp.bw;
+  ctx.fillStyle=sp.pants;
+  const lg=sp.leg||0;rr(-bw/2+1.5,-13-lg+Math.max(0,sw)*-3+bob*.3,6,12+lg,3);ctx.fill();
+  rr(bw/2-7.5,-13-lg+Math.max(0,-sw)*-3+bob*.3,6,12+lg,3);ctx.fill();
+  ctx.fillStyle=sp.shoe;ell(-bw/2+4.5,-1.5-Math.max(0,sw)*3,4,2.2);ctx.fill();ell(bw/2-4.5,-1.5-Math.max(0,-sw)*3,4,2.2);ctx.fill();
+  if(sp.cassock){const kb=bob*.5;ctx.beginPath();ctx.moveTo(-bw/2,-15+kb);ctx.lineTo(bw/2,-15+kb);ctx.lineTo(bw/2+2.2,-2.6);ctx.quadraticCurveTo(0,-1.2,-bw/2-2.2,-2.6);ctx.closePath();const cg=ctx.createLinearGradient(-bw/2,0,bw/2,0);cg.addColorStop(0,sp.shirt);cg.addColorStop(.6,sp.shirt);cg.addColorStop(1,sp.shirtS);ctx.fillStyle=cg;ctx.fill();ctx.fillStyle='rgba(0,0,0,.14)';ctx.fillRect(-bw/2+3,-11,1,8);ctx.fillRect(bw/2-4,-11,1,8);ctx.fillStyle='#d8322f';ctx.fillRect(-.5,-13+kb,1,10.5-kb);for(let i=0;i<3;i++){circ(0,-10.5+i*3.2,.9);ctx.fill();}}
+  ctx.translate(0,bob-lg);
+  // arms behind? (draw after body for visibility)
+  let aL=.18,aR=.18;
+  if(pose==='run'||pose==='walk'){aL=.25+sw*.6;aR=.25-sw*.6;}
+  if(pose==='reach'){aR=2.75;aL=.3;}
+  if(pose==='panic'){aL=2.5+Math.sin(t*20)*.25;aR=2.5+Math.cos(t*20)*.25;}
+  if(pose==='cheer'||pose==='jump'){aL=2.6+Math.sin(t*6)*.1;aR=2.6;}
+  if(pose==='phone'){aR=2.73;}
+  if(pose==='hold'){aR=1.35;}
+  if(pose==='toast'){aR=2.3;}
+  if(pose==='sad'){aL=.05;aR=.05;}
+  if(pose==='chisel'){aL=-1.75;aR=2.15+Math.max(0,Math.sin(t*Math.PI*2*HIT))*.75;}
+  if(pose==='push'){aL=-1.5;aR=1.5;}
+  if(pose==='book'){aL=-.9;aR=.9;}
+  if(pose==='strum'){aL=-.55+Math.sin(t*9)*.22;aR=1.3;}
+  const gBack=sp.guitar&&!o.noGuitar&&pose!=='strum';if(gBack){ctx.save();ctx.translate(0,-21);ctx.rotate(-.82);guitarShape();ctx.restore();}
+  // body
+  const sq=sp.square;
+  rr(-bw/2,-31,bw,20,sq?4:7);
+  const bg=ctx.createLinearGradient(-bw/2,0,bw/2,0);bg.addColorStop(0,sp.shirt);bg.addColorStop(.6,sp.shirt);bg.addColorStop(1,sp.shirtS);ctx.fillStyle=bg;ctx.fill();
+  ctx.save();rr(-bw/2,-31,bw,20,sq?4:7);ctx.clip();
+  if(sp.top==='button'){ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.moveTo(-5,-31);ctx.lineTo(0,-26);ctx.lineTo(5,-31);ctx.fill();ctx.fillStyle=sp.shirtS;ctx.fillRect(-.4,-27,.8,15);ctx.fillStyle='#eef0f3';for(let i=0;i<3;i++){circ(1.6,-24+i*4.5,.7);ctx.fill();}}
+  if(sp.top==='jacket'){ // gingham shirt + corduroy jacket
+    for(let yy=-31;yy<-11;yy+=2)for(let xx=-5;xx<5;xx+=2){const k=((xx+5)/2|0)%2+((yy+31)/2|0)%2;ctx.fillStyle=k===0?'#e6eff8':k===1?'#a9cbe8':'#7fa9d3';ctx.fillRect(xx,yy,2,2);}
+    ctx.fillStyle='#39b3a3';ctx.fillRect(-2.5,-31,5,2);
+    ctx.fillStyle=sp.shirt;ctx.beginPath();ctx.moveTo(-bw/2,-31);ctx.lineTo(-4,-31);ctx.lineTo(-2.5,-22);ctx.lineTo(-5,-11);ctx.lineTo(-bw/2,-11);ctx.fill();
+    ctx.beginPath();ctx.moveTo(bw/2,-31);ctx.lineTo(4,-31);ctx.lineTo(2.5,-22);ctx.lineTo(5,-11);ctx.lineTo(bw/2,-11);ctx.fill();
+    ctx.fillStyle='rgba(0,0,0,.12)';for(let xx=-bw/2+1;xx<bw/2;xx+=2){if(Math.abs(xx)<5)continue;ctx.fillRect(xx,-31,.6,20);}
+    ctx.fillStyle='rgba(0,0,0,.18)';ctx.fillRect(bw/2-4,-31,4,20);}
+  if(sp.top==='flannel'){ctx.fillStyle='rgba(0,0,0,.18)';for(let xx=-bw/2;xx<bw/2;xx+=4)ctx.fillRect(xx,-31,1.5,20);for(let yy=-31;yy<-11;yy+=4)ctx.fillRect(-bw/2,yy,bw,1.5);}
+  if(sp.top==='hoodie'){ctx.fillStyle=sp.shirtS;rr(-5,-20,10,6,2);ctx.fill();ctx.strokeStyle='#ddd';ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(-2,-31);ctx.lineTo(-2,-25);ctx.moveTo(2,-31);ctx.lineTo(2,-25);ctx.stroke();}
+  if(sp.top==='bishop'){ctx.fillStyle='#d8322f';ctx.fillRect(-.5,-27,1,16);for(let i=0;i<4;i++){circ(0,-24.5+i*3.6,.9);ctx.fill();}ctx.strokeStyle='#2f9a55';ctx.lineWidth=1.3;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-5.5,-31);ctx.lineTo(-1.6,-23);ctx.moveTo(5.5,-31);ctx.lineTo(-1.6,-23);ctx.lineTo(-2.4,-16.5);ctx.stroke();ctx.strokeStyle='#e9c94a';ctx.lineWidth=.5;ctx.setLineDash([1,1.2]);ctx.beginPath();ctx.moveTo(-5.5,-31);ctx.lineTo(-1.6,-23);ctx.moveTo(5.5,-31);ctx.lineTo(-1.6,-23);ctx.lineTo(-2.4,-16.5);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#e9c94a';circ(-1.6,-23,1.2);ctx.fill();ctx.fillStyle='#d9dde2';ctx.fillRect(-3,-16.5,1.2,4.4);ctx.fillRect(-4.2,-15.3,3.6,1.1);ctx.fillStyle='#d8322f';rr(-3.6,-31.4,7.2,4.2,1);ctx.fill();ctx.fillStyle='#f7f6f0';rr(-2.9,-31.4,5.8,3.4,.9);ctx.fill();}
+  if(gBack){ctx.strokeStyle='#7a4a22';ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(-bw/2-1,-13);ctx.lineTo(bw/2,-31);ctx.stroke();ctx.strokeStyle='#a8703a';ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(-bw/2-1,-13.8);ctx.lineTo(bw/2,-31.8);ctx.stroke();}
+  if(sp.top==='cleric'&&o.back){ctx.fillStyle='#f7f6f0';ctx.fillRect(-4.2,-31.2,8.4,1.7);}
+  if(sp.top==='cleric'&&!o.back){ctx.fillStyle='rgba(255,255,255,.07)';ctx.beginPath();ctx.moveTo(-bw/2,-31);ctx.lineTo(-3.4,-31);ctx.lineTo(-1,-19);ctx.lineTo(-4.5,-11);ctx.lineTo(-bw/2,-11);ctx.fill();ctx.beginPath();ctx.moveTo(bw/2,-31);ctx.lineTo(3.4,-31);ctx.lineTo(1,-19);ctx.lineTo(4.5,-11);ctx.lineTo(bw/2,-11);ctx.fill();ctx.fillStyle='#f7f6f0';rr(-2.7,-31.2,5.4,4.6,.9);ctx.fill();}
+  if(sp.top==='tee'){ctx.fillStyle=sp.shirtS;ctx.beginPath();ctx.arc(0,-31,4,0,Math.PI);ctx.fill();}
+  ctx.restore();
+  // arms
+  const armCol=sp.top==='tee'?sp.shirt:sp.shirt;
+  const sl=-bw/2+1,sr=bw/2-1,sy=-28.5;
+  const rl=pose==='phone'?15:11;
+  capsule(sl,sy,aL,11,5.2,armCol);capsule(sr,sy,-aR,rl,5.2,sp.shirtS);
+  const [hlx,hly]=armEnd(sl,sy,aL,11.5),[hrx,hry]=armEnd(sr,sy,-aR,rl+.5);
+  ctx.fillStyle=sp.skin;circ(hlx,hly,2.8);ctx.fill();circ(hrx,hry,2.8);ctx.fill();
+  if(sp.rolled){for(const [sx,hx,hy,tat] of [[sl,hlx,hly,!o.back],[sr,hrx,hry,!!o.back]]){const mx=sx+(hx-sx)*.42,my2=sy+(hy-sy)*.42;ctx.strokeStyle=sp.skin;ctx.lineWidth=4.6;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(mx,my2);ctx.lineTo(hx,hy);ctx.stroke();ctx.save();ctx.translate(mx,my2);ctx.rotate(Math.atan2(hy-my2,hx-mx));ctx.fillStyle='#3a3a44';rr(-1.6,-3,2.4,6,1);ctx.fill();if(tat&&sp.tattoo){ctx.translate(3.9,0);keysTattoo(.5);}ctx.restore();}}
+  
+  if(pose==='chisel'){ctx.save();ctx.translate(hlx,hly);ctx.rotate(-.5);ctx.fillStyle='#9aa3ad';ctx.fillRect(0,-1,11,2);ctx.fillStyle='#6b4a2c';ctx.fillRect(-4,-1.5,5,3);ctx.restore();ctx.save();ctx.translate(hrx,hry);ctx.rotate(-aR+2.2);ctx.fillStyle='#6b4a2c';ctx.fillRect(-1,-9,2,10);ctx.fillStyle='#7c858f';rr(-4,-12.5,8,5,1);ctx.fill();ctx.restore();ctx.fillStyle=sp.skin;circ(hlx,hly,2.8);ctx.fill();circ(hrx,hry,2.8);ctx.fill();}
+  if(pose==='book'){const bx=(hlx+hrx)/2,by=(hly+hry)/2;ctx.fillStyle='#7a1f2b';rr(bx-6,by-5,12,9,1);ctx.fill();ctx.fillStyle='#e9c46a';ctx.fillRect(bx-4,by-3,8,1);ctx.fillRect(bx-3,by-.5,6,.8);ctx.fillStyle=sp.skin;circ(hlx,hly,2.8);ctx.fill();circ(hrx,hry,2.8);ctx.fill();}
+  if(pose==='strum'){ctx.save();ctx.translate(-2,-17);ctx.rotate(-.28);ctx.scale(.82,.82);guitarShape();ctx.restore();ctx.fillStyle=sp.skin;circ(hlx,hly,2.8);ctx.fill();circ(hrx,hry,2.8);ctx.fill();}
+  // head
+  ctx.save();ctx.translate(0,-44.5);if(pose==='panic')ctx.rotate(Math.sin(t*18)*.06);if(o.tilt)ctx.rotate(o.tilt);
+  drawHead(sp,face,t,o);ctx.restore();
+  if(pose==='phone'){ctx.fillStyle='#1c1c22';rr(hrx-2,hry-6,4,8,1.2);ctx.fill();ctx.fillStyle=sp.skin;circ(hrx,hry,2.8);ctx.fill();}
+  if(o.dizzy){for(let i=0;i<3;i++){const a=t*6+i*2.1;ctx.fillStyle='#ffd84a';star(Math.cos(a)*12,-64+Math.sin(a)*3,2.4);}}
+  ctx.restore();
+}
+function star(x,y,r){ctx.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr2=i%2?r*.45:r;ctx.lineTo(x+Math.cos(a)*rr2,y+Math.sin(a)*rr2);}ctx.closePath();ctx.fill();}
+function guitarShape(){ctx.fillStyle='#5a3a1e';ctx.fillRect(-2,-1.3,31,2.6);ctx.fillStyle='#d9c9a8';for(let i=0;i<5;i++)ctx.fillRect(8+i*4,-1.3,.5,2.6);ctx.fillStyle='#3a2412';rr(28,-2.4,6.5,4.8,1);ctx.fill();ctx.fillStyle='#d9dde2';for(const yy of[-2.9,2.1])for(const xx of[29.5,32])ctx.fillRect(xx,yy,1.1,.9);ctx.fillStyle='#8a5a22';ell(-14,0,9.6,8.2);ctx.fill();ell(-5,0,6.6,6);ctx.fill();ctx.fillStyle='#c98a3c';ell(-14,0,8.6,7.2);ctx.fill();ell(-5,0,5.6,5);ctx.fill();ctx.fillStyle='#e0a85a';ell(-15.5,-2,4.5,2.6);ctx.fill();ctx.fillStyle='#2a1a10';circ(-7.5,0,2.3);ctx.fill();ctx.fillStyle='#3a2412';ctx.fillRect(-18,-3,1.6,6);ctx.strokeStyle='rgba(240,236,220,.7)';ctx.lineWidth=.3;ctx.beginPath();for(const yy of[-.7,0,.7]){ctx.moveTo(-17,yy);ctx.lineTo(30,yy);}ctx.stroke();}
+const CRANE={name:'FR. CRANE',skin:'#f3c9ae',skinS:'#dcae92',hair:'#c9a35a',hairH:'#e6c988',style:'crop',shirt:'#1e1e26',shirtS:'#13131a',top:'cleric',pants:'#17171c',shoe:'#0d0d10',glasses:'thin',bw:15};
+const LAWYER={name:'THE CANON LAWYER',short:'the Canon Lawyer',skin:'#ecc0a2',skinS:'#d4a486',hair:'#3a2a20',hairH:'#5a4434',style:'side',beard:'rgba(70,50,38,.4)',beardY:1.5,leg:16,noBlush:true,shirt:'#1e1e26',shirtS:'#13131a',top:'cleric',pants:'#17171c',shoe:'#0d0d10',glasses:'thin',calm:false,bw:17};
+
+const DUNKEE={name:'FR. ENNEKING',short:'the Dunk Tank King',skin:'#efb9a0',skinS:'#d99c84',hair:'#9a7c52',hairH:'#b99a6c',style:'side',shirt:'#3a3a41',shirtS:'#2a2a30',top:'cleric',pants:'#2c2c33',shoe:'#121214',glasses:'thin',lines:true,bw:17,leg:7,guitar:true};
+
+const REDHEAD={name:'THE REDHEAD',short:'the Redhead',skin:'#f4cdb4',skinS:'#ddb096',hair:'#a8452a',hairH:'#c9643f',style:'curly',beard:'rgba(156,63,38,.42)',beardY:4.5,top:'cleric',shirt:'#1e1e26',shirtS:'#13131a',pants:'#17171c',shoe:'#0d0d10',bw:17,rolled:true,tattoo:true};
+function keysTattoo(k){ctx.save();ctx.scale(k,k);ctx.strokeStyle='#24507a';ctx.fillStyle='#24507a';ctx.lineWidth=1.3;ctx.lineCap='round';for(const s of[-1,1]){ctx.save();ctx.rotate(s*.62);ctx.beginPath();ctx.moveTo(-6,0);ctx.lineTo(5,0);ctx.stroke();ctx.beginPath();ctx.arc(-8,0,2.2,0,Math.PI*2);ctx.stroke();ctx.fillRect(3,0,1.4,3);ctx.fillRect(5.2,0,1.4,3.4);ctx.restore();}ctx.restore();}
+
+const BEARDED={name:'FR. HELMET',short:'Fr. Helmet',skin:'#eab49a',skinS:'#d2977e',hair:'#84848b',hairH:'#b4b4bb',style:'side',beard:'rgba(240,240,238,.72)',beardY:2.5,stache:'#e4e4e2',shirt:'#3b3b42',shirtS:'#2b2b31',top:'cleric',pants:'#2c2c33',shoe:'#121214',glasses:'thin',lines:true,bw:18,calm:true};
+const STACHE={name:"IT'S TOM",short:"It's Tom",skin:'#f0bda6',skinS:'#d9a18a',hair:'#a9a9ad',hairH:'#cfcfd3',style:'side',stache:'#b9b9bd',shirt:'#1e1e26',shirtS:'#13131a',top:'cleric',pants:'#17171c',shoe:'#0d0d10',glasses:'half',lines:true,bw:17};
+const BISHOP={name:'THE BISHOP',skin:'#efbfa6',skinS:'#d8a28a',hair:'#8b8172',hairH:'#b3aa9b',style:'short',shirt:'#b0277f',shirtS:'#8f1e66',top:'bishop',cassock:true,pants:'#a32375',shoe:'#121214',glasses:true,lines:true,bw:18};
+
+// ---------- soft audio ----------
+let AC=null,master=null;
+function audioInit(){if(AC){if(AC.state==='suspended')AC.resume();return;}try{AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.5;master.connect(AC.destination);}catch(e){AC=null;}}
+function tone(f,dur,type='sine',vol=.15,when=0,slide=0){if(!AC)return;const t=AC.currentTime+when,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,f+slide),t+dur);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.008);g.gain.exponentialRampToValueAtTime(.0008,t+dur);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.02);}
+const SFX={
+  tink(){tone(rand(1500,1900),.09,'triangle',.09);tone(rand(2600,3000),.05,'sine',.04);},
+  thud(){tone(110,.28,'sine',.3,0,-60);tone(70,.35,'triangle',.18,.02,-30);},
+  slide(){tone(90,.9,'triangle',.1,0,20);},
+  ta(){[60,64,67,72].forEach((m,i)=>tone(440*Math.pow(2,(m-69)/12),.35,'triangle',.12,i*.11));tone(440*Math.pow(2,(76-69)/12),.7,'sine',.12,.48);}
+};
+function sfx(n){if(AC&&SFX[n])SFX[n]();}
+
+// ---------- particles ----------
+let parts=[];
+function chips(x,y,n=7){for(let i=0;i<n;i++){const a=rand(-Math.PI*.95,-Math.PI*.05),v=rand(40,130);parts.push({k:'chip',x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,g:380,life:rand(.5,.9),rot:rand(0,6),vr:rand(-12,12),w:rand(1.4,3.2),col:pick(['#b9b09d','#8f8777','#d6cdba'])});}}
+function dust(x,y,n=10){for(let i=0;i<n;i++)parts.push({k:'dust',x:x+rand(-8,8),y,vx:rand(-30,30),vy:rand(-22,-4),g:-6,life:rand(.5,1.1),max:1.1,r:rand(2,5)});}
+function sparkle(x,y,n=8){for(let i=0;i<n;i++){const a=rand(0,Math.PI*2),v=rand(20,70);parts.push({k:'spark',x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,g:0,life:rand(.35,.7),max:.7});}}
+function updParts(dt){for(const p of parts){p.life-=dt;p.vy+=p.g*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.rot!==undefined)p.rot+=p.vr*dt;if(p.k==='chip'&&p.y>FLOOR){p.y=FLOOR;p.vy*=-.3;p.vx*=.5;}}parts=parts.filter(p=>p.life>0);}
+function drawParts(){for(const p of parts){if(p.k==='chip'){ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);ctx.globalAlpha=clamp(p.life*3,0,1);ctx.fillStyle=p.col;ctx.fillRect(-p.w/2,-p.w/2,p.w,p.w*.8);ctx.restore();}
+  else if(p.k==='dust'){ctx.globalAlpha=clamp(p.life/p.max,0,1)*.45;ctx.fillStyle='#e9e1cf';circ(p.x,p.y,p.r*(1.6-p.life/p.max));ctx.fill();}
+  else{ctx.globalAlpha=clamp(p.life/p.max,0,1);ctx.fillStyle='#ffe27a';star(p.x,p.y,2.6);}
+  ctx.globalAlpha=1;}}
+
+// ---------- background (pixel art on the low-res layer) ----------
+const FLOOR=206,SLAB={x:40,y:44,w:400,h:124};
+function buildWorkshop(){const c=mk(),g=c.getContext('2d'),r=rng(7);
+  P(g,0,0,W,H,'#2a2233');
+  for(let y=0;y<FLOOR;y+=12)for(let x=(y/12%2?-10:0);x<W;x+=20){P(g,x,y,19,11,r()<.5?'#3a3044':'#352b3f');if(r()<.15)P(g,x+2,y+2,6,1,'#463a52');}
+  // warm light pool
+  for(let i=0;i<6;i++){g.fillStyle=`rgba(255,200,120,${.035})`;g.fillRect(60+i*14,0,360-i*28,FLOOR);}
+  // slab
+  P(g,SLAB.x+3,SLAB.y+4,SLAB.w,SLAB.h,'#1b1622');
+  P(g,SLAB.x,SLAB.y,SLAB.w,SLAB.h,'#a9a08d');P(g,SLAB.x,SLAB.y,SLAB.w,2,'#c9c0ad');P(g,SLAB.x,SLAB.y+SLAB.h-3,SLAB.w,3,'#857d6c');P(g,SLAB.x+SLAB.w-3,SLAB.y,3,SLAB.h,'#8f8776');
+  for(let i=0;i<260;i++){P(g,SLAB.x+3+r()*(SLAB.w-8),SLAB.y+3+r()*(SLAB.h-8),1+(r()<.2?1:0),1,r()<.5?'#b6ad9a':'#9c9381');}
+  // brackets
+  for(const bx of[SLAB.x+30,SLAB.x+SLAB.w-40]){P(g,bx,SLAB.y+SLAB.h,10,FLOOR-SLAB.y-SLAB.h,'#5a4630');P(g,bx,SLAB.y+SLAB.h,3,FLOOR-SLAB.y-SLAB.h,'#6e573c');}
+  // floor boards
+  P(g,0,FLOOR,W,H-FLOOR,'#5b4330');P(g,0,FLOOR,W,2,'#7a5c42');
+  for(let y=FLOOR+10;y<H;y+=10)P(g,0,y,W,1,'#4a3626');
+  for(let i=0;i<40;i++){const y=FLOOR+2+((i*7)%6)*10;P(g,(i*53)%W,y,1,8,'#4a3626');}
+  // lamp
+  P(g,238,0,2,14,'#1b1622');P(g,228,14,22,6,'#d9a441');P(g,232,20,14,2,'#fff2c0');
+  // bucket and tool crate
+  P(g,402,FLOOR-16,22,16,'#6e573c');P(g,402,FLOOR-16,22,3,'#8a6f4e');P(g,406,FLOOR-22,2,8,'#9aa3ad');P(g,412,FLOOR-24,2,10,'#6b4a2c');
+  return c;}
+function buildSheet(){const c=mk(),g=c.getContext('2d');
+  P(g,0,0,W,H,'#241d2e');for(let y=0;y<H;y+=8)for(let x=(y/8%2?4:0);x<W;x+=8)P(g,x,y,1,1,'#30273c');
+  
+  return c;}
+const BG={shop:buildWorkshop(),sheet:buildSheet()};
+
+// ---------- title gag ----------
+const LSIZE=62,LY=108;
+let letters=[],gagT=0,crane={x:-30,pose:'walk',face:'smile'},lastHit=-1,shake=0,scene='gag',ended=false,played={};
+function layout(chs){ctx.font=`400 ${LSIZE}px ${HEAVY}`;const ws=chs.map(c=>ctx.measureText(c).width+3);const tot=ws.reduce((a,b)=>a+b,0);let x=240-tot/2;return chs.map((c,i)=>{const cx=x+ws[i]/2;x+=ws[i];return cx;});}
+function resetGag(){const chs='BRAINIAC'.split('');const xs=layout(chs);letters=chs.map((ch,i)=>({ch,x:xs[i],tx:xs[i],y:LY,vy:0,rot:0,vr:0,fall:false,landed:false,crack:0,morph:0}));gagT=0;crane={x:-30,pose:'walk',face:'smile'};lastHit=-1;parts=[];ended=false;played={};}
+function once(k,f){if(!played[k]){played[k]=1;f();}}
+function carve(ch,x,y,a=1,rot=0){ctx.save();ctx.translate(x,y);ctx.rotate(rot);ctx.globalAlpha=a;const o={f:HEAVY,w:'400'};txt(ch,1,1.6,LSIZE,'#d8cfbc','center',o);txt(ch,0,0,LSIZE,'#2e2823','center',o);txt(ch,-.6,-.9,LSIZE,'#3d3530','center',o);ctx.restore();ctx.globalAlpha=1;}
+function walkTo(tx,dt,sp=130){const d=tx-crane.x;crane.x+=Math.sign(d)*Math.min(Math.abs(d),sp*dt);return Math.abs(tx-crane.x)<.5;}
+function hammer(L,dt){crane.pose='chisel';crane.face='grin';const h=Math.floor(gagT*HIT);if(h!==lastHit){lastHit=h;chips(L.x-6,LY+26,7);dust(L.x-6,LY+28,2);shake=1.6;sfx('tink');}}
+function gagUpdate(dt){gagT+=dt;const t=gagT,B=letters[0],I=letters[3];
+  if(t<.8){crane.pose='walk';}
+  else if(t<2.4){crane.pose='walk';walkTo(B.x-24,dt);}
+  else if(t<4.6){crane.x=B.x-24;hammer(B,dt);B.morph=clamp((t-2.5)/2,0,1);}
+  else if(t<5.4){crane.pose='walk';crane.face='smile';B.morph=1;walkTo(I.tx-22,dt);}
+  else if(t<6.6){crane.x=I.tx-22;hammer(I,dt);I.crack=clamp((t-5.4)/1.1,0,1);}
+  else if(t<7.3){once('drop',()=>{I.fall=true;I.vy=-60;I.vr=2.2;chips(I.x,LY,16);dust(I.x,LY+20,8);});crane.pose='idle';crane.face='shock';}
+  else if(t<8.5){once('slide',()=>{const rest=letters.filter(l=>!l.fall);const xs=layout(rest.map(l=>l.ch==='B'?'C':l.ch));rest.forEach((l,i)=>l.tx=xs[i]);sfx('slide');});crane.pose='push';crane.face='angry';shake=.5;
+    for(const l of letters)if(!l.fall)l.x+=(l.tx-l.x)*Math.min(1,dt*4);if(Math.random()<.5)dust(rand(120,360),LY+30,1);}
+  else if(t<9.6){for(const l of letters)if(!l.fall)l.x=l.tx;crane.pose='walk';crane.face='smile';walkTo(72,dt,150);}
+  else{crane.x=72;crane.pose='cheer';crane.face='happy';once('ta',()=>{sfx('ta');for(let i=0;i<6;i++)sparkle(rand(110,370),rand(70,150),6);});if(Math.random()<dt*5)sparkle(rand(110,370),rand(66,150),4);ended=t>11.5;}
+  for(const l of letters)if(l.fall&&!l.landed){l.vy+=520*dt;l.y+=l.vy*dt;l.rot+=l.vr*dt;if(l.y>FLOOR-8){l.y=FLOOR-8;if(Math.abs(l.vy)>90){l.vy*=-.32;l.vr*=.5;sfx('thud');dust(l.x,FLOOR,10);shake=3;}else{l.landed=true;l.rot=Math.PI/2;}}}
+}
+function drawGag(){ctx.drawImage(BG.shop,0,0);const t=gagT;
+  ctx.save();rr(SLAB.x,SLAB.y,SLAB.w,SLAB.h,0);ctx.clip();
+  for(const l of letters){if(l.fall)continue;
+    if(l.ch==='B'){if(l.morph<1)carve('B',l.x,l.y,1-l.morph);if(l.morph>0)carve('C',l.x,l.y,l.morph);}
+    else carve(l.ch,l.x,l.y);
+    if(l.crack>0){ctx.strokeStyle=`rgba(40,34,30,${l.crack})`;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(l.x-9,l.y-30);ctx.lineTo(l.x-4,l.y-12);ctx.lineTo(l.x-10,l.y+4);ctx.lineTo(l.x-5,l.y+30);ctx.moveTo(l.x+9,l.y-30);ctx.lineTo(l.x+5,l.y-6);ctx.lineTo(l.x+10,l.y+12);ctx.lineTo(l.x+6,l.y+30);ctx.stroke();}}
+  ctx.restore();
+  const I=letters[3];if(I.fall)carveLoose(I);
+  person(crane.x,FLOOR+4,CRANE,{s:1.3,t:t,pose:crane.pose,face:crane.face});
+  drawParts();
+  const a=clamp((t-10)/.8,0,1);
+  if(a>0){ctx.globalAlpha=a;txt('SO YOU WANT TO BE A CANON LAWYER?',240,240+(1-a)*6,15,'#ffe9a8','center',{w:'800',stroke:'#1b1420',sw:4});ctx.globalAlpha=1;}
+  if(t>1){ctx.globalAlpha=ended?.55+Math.sin(t*4)*.25:.5;txt(coarse?'Tap to start':'Space or click to start',240,258,8,'#fff');ctx.globalAlpha=1;}
+  if(!AC&&t<9){ctx.globalAlpha=.7;txt(coarse?'Tap for sound':'Press M for sound',W-8,10,8,'#fff','right');ctx.globalAlpha=1;}
+}
+function carveLoose(l){ctx.save();ctx.translate(l.x,l.y);ctx.rotate(l.rot);ctx.fillStyle='rgba(0,0,0,.22)';if(l.landed){ctx.restore();ctx.save();ctx.translate(l.x,l.y);ell(0,8,24,3);ctx.fill();ctx.rotate(l.rot);}
+  rr(-7,-24,14,48,1.5);ctx.fillStyle='#a9a08d';ctx.fill();ctx.fillStyle='#c9c0ad';ctx.fillRect(-7,-24,14,2);ctx.fillStyle='#857d6c';ctx.fillRect(4,-24,3,48);ctx.restore();}
+
+
+// =========================================================
+// CRANIAC - the game
+// =========================================================
+const coarse=matchMedia('(pointer:coarse)').matches;
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}},del(k){try{localStorage.removeItem(k);}catch(e){}}};
+const Q=[[1,"A","It is said that \"pets are people, too.\" Is my dog therefore a juridic person or a physical person?",["A physical person","A juridic person","Both","Neither"],3,"Neither. Baptism makes a human being a person in the Church (c. 96), and a juridic person is a group of persons or of things set up by law or decree (cc. 113-116). Biscuit is a very good dog, and that is all the law can say."],[2,"S","How many canons are in the 1983 Code of Canon Law?",["613","1,546","1,752","2,414"],2,"1,752. The 1917 Code had 2,414 and the Eastern Code has 1,546."],[3,"S","Which pope promulgated the current Code for the Latin Church?",["St. Paul VI","St. John Paul II","Benedict XVI","Pius XII"],1,"St. John Paul II, on 25 January 1983, with the constitution Sacrae disciplinae leges."],[4,"S","Does the 1983 Code bind the Eastern Catholic Churches?",0,1,"No. It concerns only the Latin Church (c. 1). The Eastern Churches have their own Code, issued in 1990."],[5,"S","At what age does a person reach majority in canon law?",["16","18","21","25"],1,"18. Below that, a person is a minor (c. 97 §1)."],[6,"S","At what age is a child presumed to have the use of reason?",["5","7","10","12"],1,"7. Before that a child is an infant and not held responsible for himself (c. 97 §2)."],[7,"S","Is a baptized Lutheran bound by the Church's merely ecclesiastical laws?",0,1,"No. Those laws bind people baptized in the Catholic Church or received into it (c. 11)."],[8,"S","A universal law is published in the Acta Apostolicae Sedis. When does it normally take force?",["Immediately","After one month","After three months","After one year"],2,"After three months, unless the law itself says otherwise (c. 8 §1)."],[9,"S","A new law is issued today. Does it apply to what I did last year?",0,1,"No. Laws look to the future, unless they expressly provide for the past (c. 9)."],[10,"S","When there is a real doubt about what a law means, does the law bind?",0,1,"No. Laws do not bind in a doubt of law (c. 14)."],[11,"S","I did not know a law would make my act invalid. Does my ignorance save the act?",0,1,"No. Ignorance of an invalidating law does not stop its effect, unless the law says so (c. 15 §1)."],[12,"A","The parish has served lutefisk at the fall festival for 30 straight years. Is lutefisk now the law?",0,1,"No. A custom becomes law only if the community observed it meaning to bind itself (c. 25). Nobody has ever meant that about lutefisk."],[13,"S","The law says nothing at all about a case. What do you do?",["Flip a coin","Look to similar laws, general principles, Curia practice and learned opinion","Ask the oldest parishioner","Follow the 1917 Code"],1,"Canon 19 fills a gap with similar laws, general principles applied with equity, the practice of the Roman Curia and the common opinion of learned authors."],[14,"S","With no stated plans to stay, how long must you actually live in a parish to acquire domicile there?",["Three months","One year","Five years","Ten years"],2,"Five years. Intending to stay permanently gives domicile at once (c. 102 §1)."],[15,"S","Doris's sister spends four months every winter in Florida. Can she have a quasi-domicile there?",0,0,"Yes. Three months of residence is enough for quasi-domicile (c. 102 §2)."],[16,"S","Is a parish a juridic person?",0,0,"Yes. A lawfully erected parish has juridic personality by the law itself (c. 515 §3)."],[17,"A","Is the parish minivan a juridic person?",0,1,"No. The minivan is a thing. It belongs to the parish, which is the juridic person (cc. 515 §3, 1256)."],[18,"A","Is the bingo committee a juridic person?",0,2,"It depends. A group becomes a juridic person only by the law itself or by a decree of the competent authority (c. 114 §1). Without a decree, it is just a committee."],[19,"S","How many persons, at least, does it take to form a juridic person made up of persons?",["Two","Three","Seven","Twelve"],1,"Three (c. 115 §2)."],[20,"S","A juridic person that does nothing at all ceases to exist after how many years?",["10","30","50","100"],3,"100 years. Otherwise a juridic person is perpetual by nature (c. 120 §1)."],[21,"S","Someone acts out of grave fear, unjustly inflicted. Is the act invalid?",0,2,"It depends. The act is valid unless the law says otherwise, though a judge can rescind it (c. 125 §2). For some acts, such as marriage, the law does say otherwise (c. 1103)."],[22,"S","Two Latin Catholic parents have their baby baptized by a Ukrainian Catholic priest in his church. To which Church does the child belong?",["The Latin Church","The Ukrainian Church","Both","The parents choose later"],0,"The Latin Church. A child follows the Church of the parents (c. 111 §1), and receiving a sacrament in another Church does not change membership (c. 112 §2)."],[23,"A","Earl has been an usher for 41 years. Does he hold an ecclesiastical office?",0,1,"No. An office is a post set up stably by divine or Church ordinance (c. 145) and given by canonical provision (c. 146). Seniority alone does not make one, though Earl may disagree."],[24,"A","Can a pastor dispense himself from Friday abstinence?",0,0,"Yes, for a just cause. A pastor can dispense in individual cases (c. 1245), and whoever can dispense others can dispense himself (c. 91). \"I felt like a burger\" is not a just cause."],[25,"S","How does someone become one of the Christian faithful?",["By registering at a parish","By baptism","By confirmation","By pledging to the annual appeal"],1,"By baptism, which incorporates a person into Christ (c. 204 §1)."],[26,"A","Do I have a canonical right to tell Father what I think of the new carpet?",0,0,"Yes. The faithful may make their opinion known to their pastors on what concerns the good of the Church, with reverence (c. 212 §3). The carpet is a stretch, but go ahead."],[27,"S","Is filling out a registration form what makes you a parishioner?",0,1,"No. In the Code you belong to a parish by living in its territory (cc. 102, 107, 518). Registration is an office practice, not a canon."],[28,"S","Does canon law require a 10 percent tithe?",0,1,"No. The faithful must help provide for the needs of the Church, but the Code sets no percentage (c. 222 §1)."],[29,"A","The Hendersons start a prayer-and-hotdish group and name it \"The Catholic Casserole Society.\" May they use the name Catholic on their own say-so?",0,1,"No. No initiative may call itself Catholic without the consent of Church authority (c. 216). The casseroles themselves need no approval."],[30,"S","At what moment does a man become a cleric?",["Entering seminary","Ordination as a deacon","Ordination as a priest","First parish assignment"],1,"At ordination to the diaconate (c. 266 §1)."],[31,"A","Does canon law say anything about the colour of a priest's hair?",0,1,"No. The Code speaks of suitable clerical dress (c. 284). Hair is left to nature and the barber."],[32,"A","Fr. Dale wants to run for mayor of St. Somewhere. Does the Code allow it?",0,1,"No. Clerics may not take public offices that share in civil power (c. 285 §3). He would have won, too."],[33,"S","Does the universal law require a permanent deacon to wear clerical dress?",0,1,"No. Permanent deacons are exempt from the dress canon unless local law says otherwise (c. 288)."],[34,"S","A married permanent deacon's wife dies. Is he free to marry again?",0,1,"No. Holy orders is an impediment to marriage (c. 1087). Only the Holy See can dispense from it (c. 1078 §2)."],[35,"S","A pope resigns. Who has to accept the resignation?",["The College of Cardinals","The Dean of the Cardinals","An ecumenical council","No one"],3,"No one. It must be made freely and properly shown, but it is not accepted by anyone (c. 332 §2)."],[36,"S","Can a decree of the Pope be appealed?",0,1,"No. There is no appeal or recourse against a sentence or decree of the Roman Pontiff (c. 333 §3)."],[37,"S","A man named a cardinal must be at least a what?",["Deacon","Priest","Bishop","Monsignor"],1,"A priest. If he is not yet a bishop, he is to be ordained one (c. 351 §1)."],[38,"S","What is the minimum age for a bishop?",["30","35","40","50"],1,"35, and a priest for at least five years (c. 378 §1)."],[39,"S","At what age is a diocesan bishop asked to offer his resignation?",["65","70","75","80"],2,"75 (c. 401 §1)."],[40,"S","Must the chancellor of a diocese be a priest?",0,1,"No. The Code does not require it (c. 482). Only a notary in a case touching a priest's reputation must be a priest (c. 483 §2)."],[41,"S","How many priests sit on the college of consultors?",["3 to 5","6 to 12","12 to 20","As many as the bishop likes"],1,"6 to 12, named for five years (c. 502 §1)."],[42,"S","What are the three evangelical counsels?",["Faith, hope and charity","Poverty, chastity and obedience","Prayer, fasting and almsgiving","Time, talent and treasure"],1,"Poverty, chastity and obedience (c. 573)."],[43,"A","Sister Agnes was paid for forty years of teaching. Whose money was it?",["Hers","The parish's","Her religious institute's","The bishop's"],2,"Her institute's. What a religious earns by her own work belongs to the institute (c. 668 §3)."],[44,"S","Can a lay woman be installed as a lector or an acolyte?",0,0,"Yes. Since 2021 canon 230 §1 speaks of lay persons, not only lay men."],[45,"S","Can a lay person preach in a church?",0,2,"It depends. Lay people can be allowed to preach in certain cases (c. 766), but the homily is reserved to a priest or deacon (c. 767 §1)."],[46,"S","Can a lay person serve as a judge in a Church tribunal?",0,0,"Yes. Lay judges are allowed (c. 1421 §2), and in a marriage case two of the three judges may be lay (c. 1673 §3)."],[47,"S","Must a pastor be a priest?",0,0,"Yes. For validity (c. 521 §1)."],[48,"S","Can a bishop appoint a pastor for a six-year term?",0,2,"It depends. A pastor is named for an indefinite time, and a fixed term is allowed only where the bishops' conference has permitted it by decree (c. 522)."],[49,"S","Can one priest be pastor of several parishes at once?",0,0,"Yes, where priests are few or circumstances call for it (c. 526 §1)."],[50,"S","Who represents the parish in all its legal affairs?",["The finance council chair","The pastor","The bishop","The office manager"],1,"The pastor (c. 532). Doris may run the place, but the law names him."],[51,"S","Is a pastor required to live in the rectory near the church?",0,0,"Yes, though the local ordinary can allow another arrangement for a just cause (c. 533 §1)."],[52,"A","How much vacation does the Code give a pastor each year?",["Two weeks","One month","Six weeks","None, ever"],1,"One month, taken all at once or in pieces. Retreat days do not count against it (c. 533 §2)."],[53,"S","A pastor will be away from the parish longer than what, before he must tell the local ordinary?",["A weekend","A week","Two weeks","A month"],1,"A week (c. 533 §2)."],[54,"S","Which of these is not a parish register required by canon 535 itself?",["Baptisms","Marriages","Deaths","First Communions"],3,"First Communions. Canon 535 §1 names baptisms, marriages and deaths, plus whatever the bishops prescribe."],[55,"A","Does every parish need its own seal? (The stamp, not the animal.)",0,0,"Yes. Each parish is to have its own seal (c. 535 §3)."],[56,"S","Which council must every parish have?",["Pastoral council","Finance council","Liturgy committee","Festival committee"],1,"The finance council (c. 537). A pastoral council exists where the bishop judges it opportune (c. 536 §1)."],[57,"A","The parish pastoral council votes 9 to 1 to repaint the hall teal. Is the pastor bound by the vote?",0,1,"No. The pastoral council has a consultative vote only (c. 536 §2). The hall stays beige for now."],[58,"S","At what age is a pastor asked to submit his resignation?",["65","70","75","80"],2,"75 (c. 538 §3)."],[59,"S","The parish falls vacant. Who governs it until an administrator is named?",["The parochial vicar","The finance council","The parish secretary","The oldest usher"],0,"The parochial vicar. If there are several, the senior by appointment (c. 541 §1)."],[60,"S","What does the Code call a dean?",["Vicar general","Vicar forane","Judicial vicar","Rural monsignor"],1,"Vicar forane (c. 553 §1)."],[61,"S","Can a bishop remove a pastor simply because he does not care for him?",0,1,"No. Removal needs a cause that makes the ministry harmful or ineffective, and a set procedure (cc. 1740-1747)."],[62,"A","I promised God I would give up Doris's caramel rolls for a year. Can my pastor dispense me from the vow?",0,0,"Yes. A pastor can dispense his own parishioners from private vows for a just cause (c. 1196). Whether a caramel roll is a just cause is his call."],[63,"A","Can the parish excommunicate someone for parking in Earl's spot?",0,1,"No. Nobody may be punished with a canonical penalty except as the law provides (c. 221 §3), and the law has no parking canon."],[64,"S","Can a school call itself Catholic without the consent of Church authority?",0,1,"No (c. 803 §3)."],[65,"A","Does the parish cookbook need an imprimatur?",0,1,"No. Approval is for Scripture, liturgical and prayer books, catechisms and religion textbooks (cc. 825-827). Hotdish is none of these."],[66,"S","The total repudiation of the Christian faith is called what?",["Heresy","Schism","Apostasy","Simony"],2,"Apostasy. Heresy denies a truth of the faith, and schism refuses communion (c. 751)."],[67,"S","In a case of necessity, can someone who is not a Christian validly baptize?",0,0,"Yes. In necessity any person with the right intention can baptize (c. 861 §2)."],[68,"S","Can a child have two godfathers?",0,1,"No. There is to be one sponsor, male or female, or one of each (c. 873)."],[69,"S","What is the usual minimum age for a godparent?",["12","14","16","18"],2,"16, unless the bishop sets another age or the pastor makes an exception for a just cause (c. 874 §1)."],[70,"S","Can a mother be godmother to her own child?",0,1,"No. A sponsor may not be the father or mother of the one baptized (c. 874 §1)."],[71,"S","Can a baptized Lutheran be a godparent at a Catholic baptism?",0,1,"No, but he or she may serve as a Christian witness alongside a Catholic sponsor (c. 874 §2)."],[72,"S","Outside danger of death, may an infant be lawfully baptized when both parents object?",0,1,"No. At least one parent must consent (c. 868 §1). In danger of death the infant is lawfully baptized even against their will (c. 868 §2)."],[73,"S","After a serious search, it is still doubtful whether a person was ever baptized. What is done?",["Nothing","Baptism is conferred conditionally","The bishop decides by decree","A second godparent is added"],1,"Baptism is conferred conditionally (c. 869 §1)."],[74,"S","The baptism of adults is to be referred to the diocesan bishop from what age?",["7","14","18","21"],1,"From 14, so that he may confer it himself if he judges it fitting (c. 863)."],[75,"S","Who is the ordinary minister of confirmation?",["Any priest","The pastor","The bishop","The deacon"],2,"The bishop (c. 882)."],[76,"S","A pastor baptizes an adult at the Easter Vigil. Does he need separate permission to confirm that adult?",0,1,"No. A priest who baptizes an adult by reason of his office has the faculty to confirm by the law itself (c. 883)."],[77,"S","You have already received Holy Communion today. May you receive again?",["No, never","Yes, once more, at a Mass you take part in","Yes, as often as you like","Only on Sundays"],1,"Yes, a second time, but only within a Mass in which you participate (c. 917)."],[78,"S","How long is the Eucharistic fast before Holy Communion?",["From midnight","Three hours","One hour","Fifteen minutes"],2,"One hour. Water and medicine do not break it (c. 919 §1)."],[79,"S","Must a Catholic receive Holy Communion at least once a year?",0,0,"Yes, in the Easter season unless a just cause moves it to another time (c. 920)."],[80,"S","May a priest celebrate more than one Mass a day?",0,2,"It depends. Only where the law allows. The ordinary may permit two for a just cause when priests are few, and three on Sundays and holy days for pastoral need (c. 905)."],[81,"S","May a priest celebrate Mass with no one else present?",0,2,"It depends. He is not to do so without at least one of the faithful, except for a just and reasonable cause (c. 906)."],[82,"S","A priest celebrates three Masses on Sunday, each with an offering. How many offerings may he keep?",["None","One","Two","All three"],1,"One. The rest go to the purposes set by the ordinary. Christmas Day is the exception (c. 951 §1)."],[83,"S","The bread for the Eucharist must be made only of what?",["Wheat","Any grain","Wheat or rice","Whatever is on hand"],0,"Wheat only, and recently made (c. 924 §2)."],[84,"S","Do children make a sacramental confession before First Communion?",0,0,"Yes. First Communion comes after sacramental confession (c. 914)."],[85,"S","Which describes the tabernacle the Code calls for?",["Portable and glass","Immovable, solid, opaque and locked","Wooden with a curtain","Any dignified cupboard"],1,"Immovable, of solid and opaque material, and locked (c. 938 §3). The key is to be guarded with the greatest care (c. 938 §5)."],[86,"S","An Orthodox Christian asks a Catholic priest for Holy Communion on his own and is properly disposed. May the priest give it?",0,0,"Yes. Members of the Eastern Churches not in full communion may receive if they ask on their own and are properly disposed (c. 844 §3)."],[87,"S","May a confessor reveal what he heard in confession to prevent a crime?",0,1,"No. The seal is inviolable (c. 983 §1). Directly breaking it brings automatic excommunication reserved to the Holy See (c. 1386 §1)."],[88,"S","Besides ordination, what does a priest need to absolve validly?",["A stole","The faculty to hear confessions","A confessional","Five years' experience"],1,"The faculty, given by the law or by the competent authority (c. 966 §1)."],[89,"S","A priest without faculties meets someone in danger of death. Can he absolve validly?",0,0,"Yes. Any priest validly absolves any penitent in danger of death (c. 976)."],[90,"S","A whole parish wrongly believes a visiting priest has faculties, and he hears confessions. What does the law say?",["The absolutions are invalid","The Church supplies the faculty","The bishop must ratify each one","The penitents must confess again"],1,"The Church supplies it in common error (c. 144). Canonists call this Ecclesia supplet."],[91,"S","Can a deacon validly anoint the sick?",0,1,"No. Every priest, and only a priest, validly gives the anointing of the sick (c. 1003 §1)."],[92,"S","What is the minimum age for ordination as a priest?",["21","24","25","30"],2,"25, with at least six months between diaconate and priesthood (c. 1031 §1)."],[93,"S","How many bishops should take part in ordaining a new bishop?",["One","Two","At least three","Seven"],2,"At least three: the principal consecrator and two others, unless the Holy See dispenses (c. 1014)."],[94,"S","A bishop ordains another bishop without a mandate from the Pope. What follows?",["A written warning","Automatic excommunication reserved to the Holy See","A fine","Nothing, if the ordination is valid"],1,"Both bishops incur automatic excommunication reserved to the Holy See (c. 1387)."],[95,"S","What makes a marriage?",["The priest's blessing","The consent of the parties","The civil licence","The reception"],1,"The consent of the parties, which no human power can supply (c. 1057 §1)."],[96,"S","What are the minimum ages for a valid marriage in the Code?",["Man 14, woman 12","Man 16, woman 14","Both 18","Both 21"],1,"A man must have completed his 16th year and a woman her 14th (c. 1083 §1). Bishops' conferences may set a higher age for lawfulness."],[97,"S","Is sterility an impediment to marriage?",0,1,"No. Sterility neither forbids nor invalidates marriage (c. 1084 §3)."],[98,"S","Can first cousins marry without a dispensation?",0,1,"No. First cousins are related in the fourth degree of the collateral line, which invalidates (c. 1091 §2). A dispensation can be given."],[99,"S","Which brother and sister can never be given a dispensation to marry each other?",["Brother and sister by blood, full or half","Brother and sister by adoption","Stepbrother and stepsister","All three"],0,"Only those related by blood, whether full or half siblings: that is never dispensed (c. 1078 §3). Adoption creates an impediment the ordinary can dispense (c. 1094). Step-siblings have no impediment at all."],[100,"S","A Catholic marries an unbaptized person with no dispensation. Is the marriage valid?",0,1,"No. Disparity of worship invalidates unless dispensed (c. 1086)."],[101,"S","A Catholic marries a baptized Protestant in a Catholic ceremony, but nobody asked permission for a mixed marriage. Is it invalid for that reason?",0,1,"No. The permission is needed for lawfulness, not validity (c. 1124)."],[102,"S","Two Catholics marry before a justice of the peace with no dispensation. Is the marriage valid?",0,1,"No. Catholics are bound to the canonical form (cc. 1108, 1117)."],[103,"S","Can a lay person be delegated to assist at marriages?",0,2,"It depends. Where priests and deacons are lacking, a bishop can delegate lay persons, with the bishops' conference in favour and the Holy See's permission (c. 1112 §1)."],[104,"S","A Catholic marries an Orthodox Christian in an Orthodox church before an Orthodox priest, with no dispensation from form. Is the marriage valid?",0,0,"Yes. In that case the canonical form is needed only for lawfulness. A priest's presence is needed for validity (c. 1127 §1)."],[105,"A","The groom is stuck overseas. Can he marry by proxy?",0,0,"Yes. Marriage by proxy is in the Code, with a written mandate naming the specific person (c. 1105)."],[106,"A","Can a Catholic wedding take place on the beach?",0,2,"It depends. The parish church is the norm, but the local ordinary can permit another suitable place (c. 1118)."],[107,"S","Can a marriage be validly contracted on a condition about the future, such as \"if you get the promotion\"?",0,1,"No. A condition about the future makes the marriage invalid (c. 1102 §1)."],[108,"S","Can any human power dissolve a ratified and consummated marriage?",0,1,"No. Only death dissolves it (c. 1141)."],[109,"S","Does a declaration of nullity make the children illegitimate?",0,1,"No. Children of a marriage entered in good faith are legitimate (c. 1137)."],[110,"S","Does a declaration of nullity still need a second, confirming sentence?",0,1,"No. Since 2015 a single sentence can be carried out once the time for appeal has passed (c. 1679)."],[111,"S","Who is the judge in the briefer process for marriage nullity?",["The judicial vicar","The diocesan bishop","The pastor","The Roman Rota"],1,"The diocesan bishop himself (c. 1683)."],[112,"S","Two unbaptized people marry. One is later baptized and the other leaves. What is the dissolution in favour of the faith called?",["The Petrine privilege","The Pauline privilege","Radical sanation","Dispensation from form"],1,"The Pauline privilege (c. 1143)."],[113,"S","A pastor's parishioners marry in the next parish over. Can he assist validly there with no delegation?",0,1,"No. A pastor assists validly by office only within his own territory (c. 1109). Elsewhere he needs delegation (c. 1111)."],[114,"S","May a man marry his adopted sister without a dispensation?",0,1,"No. The legal relationship from adoption invalidates in the direct line and the second degree of the collateral line (c. 1094)."],[115,"S","A widower wants to marry his late wife's sister. Is there an impediment?",0,1,"No. Affinity invalidates only in the direct line (c. 1092)."],[116,"S","In the 1983 Code, is a godparent barred from marrying a godchild?",0,1,"No. The 1917 Code had an impediment of spiritual relationship. The 1983 Code dropped it."],[117,"S","Besides Sundays, how many holy days of obligation does the Code list?",["6","8","10","12"],2,"Ten (c. 1246 §1). A bishops' conference may suppress some or move them to a Sunday (c. 1246 §2)."],[118,"S","From what age does the law of abstinence from meat bind?",["7","14","18","21"],1,"From the completed 14th year (c. 1252)."],[119,"S","Whom does the law of fasting bind?",["Everyone over 7","Ages 14 to 65","Ages 18 to 59","Ages 21 to 70"],2,"From the age of majority until the start of the 60th year (c. 1252)."],[120,"A","The solemnity of St. Joseph lands on a Friday in Lent. Does the law of abstinence bind that day?",0,1,"No. Abstinence does not bind when a solemnity falls on a Friday (c. 1251). The Fish Fry goes on anyway, by popular demand."],[121,"S","Is a six-year-old Catholic bound by Friday abstinence?",0,1,"No. Church laws bind from age seven at the earliest (c. 11), and abstinence binds from 14 (c. 1252)."],[122,"S","Can a catechumen be given a Catholic funeral?",0,0,"Yes. For funerals, catechumens count among the faithful (c. 1183 §1)."],[123,"S","Can a baptized non-Catholic be given a Catholic funeral?",0,2,"It depends. The local ordinary may allow it when the person's own minister is not available, unless the person clearly did not want it (c. 1183 §3)."],[124,"S","Does the Church forbid cremation?",0,1,"No. Burial is earnestly recommended, but cremation is not forbidden unless chosen for reasons contrary to Christian teaching (c. 1176 §3)."],[125,"A","The council wants to rename the church after its dedication, to something \"with more zip.\" Allowed?",0,1,"No. Each church has its title, and it cannot be changed once the church is dedicated (c. 1218)."],[126,"A","Can the parish sell tickets to Christmas Midnight Mass?",0,1,"No. Entry to a church during sacred celebrations is free of charge (c. 1221). Come early if you want a seat."],[127,"S","A church that can no longer be used for worship may be turned over to a use that is profane but not what?",["Profitable","Sordid","Noisy","Protestant"],1,"Profane but not sordid (c. 1222)."],[128,"S","May any priest perform an exorcism on a possessed person on his own initiative?",0,1,"No. It takes the special and express permission of the local ordinary (c. 1172 §1)."],[129,"A","I found a relic in grandma's attic. Can I sell it in an online auction?",0,1,"No. Selling sacred relics is absolutely forbidden (c. 1190 §1)."],[130,"A","Walt wants to touch up the 150-year-old statue of St. Joseph with leftover barn paint. May he go ahead?",0,1,"No. Restoring a precious image needs the ordinary's written permission, and he consults experts first (c. 1189). Barn paint is not what the experts recommend."],[131,"S","Who owns the parish's property?",["The bishop","The pastor","The parish itself","The diocese"],2,"The parish. Goods belong to the juridic person that lawfully acquired them (c. 1256)."],[132,"A","People gave money to the bell-tower fund. Can the pastor spend it on the parking lot?",0,1,"No. Offerings given for a specific purpose can be used only for that purpose (c. 1267 §3). The potholes need their own fund."],[133,"A","After a baptism, the family hands Father an envelope with no note. Whose money is it?",["Father's","The parish's","The godparents'","The bishop's"],1,"The parish's. Offerings received at a parish function go into the parish fund, unless the giver clearly meant otherwise (c. 531)."],[134,"S","A pastor wants to go beyond the everyday running of the parish: sell land, take a large loan, start a major building project. What does he need first?",["A council vote","The ordinary's written faculty","A notary","Nothing"],1,"The ordinary's written faculty; without it the act is invalid (c. 1281 §1). These are acts of extraordinary administration: ones beyond the limits and manner of ordinary administration, as the statutes or the diocesan bishop define them (c. 1281 §2)."],[135,"S","Whose permission is needed to sell Church property worth more than the maximum sum?",["The pastor's","The finance council's","The Holy See's","The civil court's"],2,"The Holy See's. The same goes for goods given by vow and for objects precious for art or history (c. 1292 §2)."],[136,"S","Can a pastor file a civil lawsuit in the parish's name on his own authority?",0,1,"No. He needs the written permission of his own ordinary (c. 1288)."],[137,"A","Must the parish pay Walt a just wage?",0,0,"Yes. Administrators are to pay employees a just and honest wage (c. 1286). Walt would like this one read aloud."],[138,"S","May a priest charge more than the set offering to celebrate a sacrament?",0,1,"No. A minister asks nothing beyond the offerings set by the competent authority, and no one in need goes without because of poverty (c. 848)."],[139,"S","What does a \"latae sententiae\" penalty mean?",["It is imposed by a judge","It is incurred automatically by committing the offence","It lasts for life","It applies only to clergy"],1,"It is incurred automatically, by the very fact of committing the offence (c. 1314)."],[140,"S","Can a 15-year-old be subject to a canonical penalty?",0,1,"No. No one is liable to a penalty who has not completed the 16th year (c. 1323)."],[141,"S","Does the Code state a presumption of innocence?",0,0,"Yes. Everyone is considered innocent until the contrary is proved (c. 1321 §1)."],[142,"S","What is the penalty for a confessor who directly violates the seal of confession?",["A reprimand","Suspension for a year","Automatic excommunication reserved to the Holy See","Transfer to another parish"],2,"Automatic excommunication reserved to the Holy See (c. 1386 §1)."],[143,"S","What follows from using physical force against the Pope?",["A fine","Automatic excommunication reserved to the Holy See","An interdict on the parish","A stern letter"],1,"Automatic excommunication reserved to the Holy See (c. 1370 §1)."],[144,"S","What is the buying or selling of spiritual things called?",["Usury","Simony","Nepotism","Schism"],1,"Simony. The Code punishes it in the sacraments (c. 1380)."],[145,"S","Which official judges in a diocese with ordinary power, in the bishop's name?",["The chancellor","The vicar forane","The judicial vicar","The finance officer"],2,"The judicial vicar, also called the officialis (c. 1420)."],[146,"S","What is the Roman Rota?",["The Pope's ordinary court of appeal","The Vatican duty roster","A college of cardinals","The papal choir"],0,"The ordinary tribunal set up by the Roman Pontiff to receive appeals (c. 1443)."],[147,"S","Who can judge the Pope?",["An ecumenical council","The College of Cardinals","The Roman Rota","No one"],3,"No one. The First See is judged by no one (c. 1404)."],[148,"S","A penitent asks his confessor to testify in court about what he said in confession. Can the priest testify?",0,1,"No. A priest cannot be a witness to anything he knows from confession, even if the penitent asks (c. 1550 §2)."],[149,"S","You want to challenge a decree. How long do you have to ask its author to revoke or amend it?",["3 days","10 useful days","30 days","One year"],1,"Ten useful days from the day you were notified (c. 1734 §2)."],[150,"A","Which of these is actually in the Code of Canon Law?",["\"Baby Jesus loves canon law.\"","\"The salvation of souls must always be the supreme law in the Church.\"","\"Bingo is to be held on Tuesdays.\"","\"The pastor is always right.\""],1,"The salvation of souls is the supreme law, and it is the very last canon (c. 1752). Baby Jesus loving canon law remains the common opinion of learned authors."],[152,"A","I vowed to give up Doris's caramel rolls. Can I, on my own, trade that up to giving up all dessert?",0,0,"Yes. Whoever made a private vow can change it to something better or equal without asking anyone (c. 1197). Trading down needs the pastor."],[153,"A","The Hendersons have lived in St. Somewhere for six years but go to Mass at Fr. Dale's parish. Whose parishioners are they?",["Ours","Fr. Dale's","Nobody's","Whoever gets their envelope"],0,"Ours. You get your pastor by where you live (cc. 102, 107 §1). Fr. Dale may borrow them on Sundays."],[154,"A","The Garcias spend June, July and August at their lake cabin in Fr. Dale's parish. Do they have a pastor there too?",0,0,"Yes. Three months of residence gives quasi-domicile, and with it a second pastor (cc. 102 §2, 107 §1). Fr. Dale counts this as a win."],[155,"A","A retired couple sold the house and now live in an RV with no fixed address. Who is their pastor?",["Nobody","The bishop of their last diocese","The pastor of wherever they are staying right now","Whichever pastor they like best"],2,"The pastor of the place where they are actually staying (c. 107 §2). The Code's word for them is vagus, a wanderer (c. 100)."],[156,"A","Father spends eight days at Fr. Dale's fishing cabin and tells no one. Has he broken a canon?",0,0,"Yes. A pastor away from the parish for more than a week must tell the local ordinary (c. 533 §2). The walleye are not an excuse."],[157,"A","Father made a five-day retreat. May Doris subtract those days from his month of vacation?",0,1,"No. The days of his yearly retreat do not count as vacation (c. 533 §2). Doris has been corrected, gently."],[158,"A","The fryer has died. Can Father sell the parish's antique gold chalice on his own authority to buy Tyler a new one?",0,1,"No. Selling an object precious for its art or history needs the permission of the Holy See (c. 1292 §2). Rome is unlikely to see the fryer's side."],[159,"A","Biscuit chewed up the 1923 baptism register. Is \"the dog ate it\" a defence?",0,1,"No. The pastor must see that the registers are carefully preserved (c. 535 §1), the old ones included (c. 535 §5)."],[160,"A","Earl turns 75. Must he submit his resignation as usher?",0,1,"No. The rule about offering a resignation at 75 is for pastors (c. 538 §3) and bishops (c. 401 §1). Ushers serve for life, apparently."],[161,"A","The festival committee follows canon 119 to elect a chair. Three ballots end with Earl (83) and Tyler (16) still level. Who wins?",["Earl","Tyler","The pastor picks","They arm-wrestle"],0,"Earl. After a third inconclusive ballot, the one who is senior in age is elected (c. 119)."],[162,"A","Fr. Dale borrowed our folding tables 31 years ago and never returned them. Are they his now?",0,1,"No. Acquiring something by the passage of time requires good faith the whole time (c. 198). Fr. Dale knows exactly whose tables those are."],[163,"A","A parishioner leaves the parish a herd of goats in her will. May the pastor say no thank you?",0,2,"It depends. An offering can be refused only for a just cause, and in a weighty matter only with the ordinary's permission (c. 1267 §2). Fourteen goats may qualify as weighty."],[164,"A","The Vikings kick off at noon. May Father skip the Sunday homily to get everyone home in time?",0,1,"No. The Sunday homily cannot be omitted except for a grave cause (c. 767 §2). Kickoff is not grave, whatever Earl says."],[166,"A","When Father retires at 75, is he on his own for room and board?",0,1,"No. The bishop must provide suitable support and housing for a pastor who has resigned (c. 538 §3)."],[167,"A","Father says he learned everything he needs in seminary. Does the Code agree?",0,1,"No. Clerics are to keep up their sacred studies after ordination (c. 279 §1)."],[168,"A","Fr. Dale has been named dean. Does he now get to look over our parish registers and the state of our rectory?",0,0,"Yes. The vicar forane sees that registers are kept correctly, goods are well managed and the parish house is cared for (c. 555 §1). Walt is already repainting."],[169,"A","Is Biscuit bound by Friday abstinence?",0,1,"No. Church laws bind the baptized who have the use of reason and are at least seven (c. 11). Biscuit is four, and a dog."],[170,"A","It is Ash Wednesday. Who in St. Somewhere is bound by the law of fasting?",["Tyler, 16","Doris, 52","Sister Agnes, 84","Biscuit"],1,"Doris. Fasting binds from 18 until the start of the 60th year (c. 1252). Sister Agnes fasts anyway and will not hear otherwise."],[171,"A","Grace wants to hold a polka concert in the church. May she?",0,2,"It depends. A church is for worship, piety and religion, but the ordinary may allow another use that fits the holiness of the place (c. 1210). The parish hall needs no permission."],[172,"A","Tyler is 16. May he be godfather to his baby cousin?",0,2,"It depends. He is old enough at 16, but he must also be confirmed, have received the Eucharist and live the faith (c. 874 §1)."]];
+let hatWon=LS.get('craniac_hat',false);const LH=()=>hatWon?'biretta':undefined;
+const YND=['Yes','No','It depends'];
+const RANKS=[[0,'Parishioner'],[1200,'Notary'],[2500,'Advocate'],[4000,'Defender of the Bond'],[5500,'Judicial Vicar'],[7000,'Craniac']];
+const rankOf=s=>{let r=RANKS[0][1];for(const [n,name] of RANKS)if(s>=n)r=name;return r;};
+const ROUNDS=6,PER=5;
+
+// ---------- more soft sounds ----------
+let muted=LS.get('craniac_mute',false),noiseBuf=null;
+function applyMute(){if(master)master.gain.value=muted?0:.5;}
+function noise(dur,vol=.2,freq=900,fEnd=0){if(!AC)return;if(!noiseBuf){noiseBuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;}
+  const t=AC.currentTime,s=AC.createBufferSource();s.buffer=noiseBuf;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.setValueAtTime(freq,t);if(fEnd)f.frequency.exponentialRampToValueAtTime(fEnd,t+dur);const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0006,t+dur);s.connect(f);f.connect(g);g.connect(master);s.start(t,Math.random()*.4);s.stop(t+dur+.05);}
+Object.assign(SFX,{
+  blip(){tone(660,.07,'sine',.07);},
+  good(){tone(660,.16,'triangle',.11);tone(880,.22,'triangle',.11,.09);tone(1320,.3,'sine',.07,.18);},
+  bad(){tone(300,.22,'sine',.12,0,-90);tone(220,.3,'triangle',.08,.08,-60);},
+  whoosh(){noise(.22,.09,500,2400);},
+  ding(){tone(1047,.25,'sine',.13);tone(1568,.4,'sine',.09,.07);},
+  splash(){noise(.7,.28,1600,300);tone(180,.3,'sine',.12,0,-80);},
+  puff(){noise(.15,.06,700,300);},
+  crash(){noise(.3,.16,2400,600);tone(1900,.08,'triangle',.05);},
+  bump(){tone(140,.18,'sine',.14,0,-50);}
+});
+function audioOn(){audioInit();applyMute();}
+
+// ---------- effects for the mini-games ----------
+let fx=[];
+function fxText(text,x,y,col='#fff',size=10){fx.push({k:'txt',text,x,y,vx:0,vy:-26,g:0,life:1,max:1,col,size});}
+function fxDrops(x,y,n=26,col='#bfe3ff'){for(let i=0;i<n;i++){const a=rand(-Math.PI*.9,-Math.PI*.1),v=rand(60,210);fx.push({k:'drop',x:x+rand(-14,14),y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,g:480,life:rand(.5,1),max:1,r:rand(1.2,3),col});}}
+function fxPuff(x,y,n=8,col='#efe6d2'){for(let i=0;i<n;i++)fx.push({k:'puff',x:x+rand(-5,5),y:y+rand(-3,3),vx:rand(-26,26),vy:rand(-26,-4),g:0,life:rand(.35,.7),max:.7,r:rand(2,4.5),col});}
+function fxStars(x,y,n=8){for(let i=0;i<n;i++){const a=rand(0,Math.PI*2),v=rand(25,80);fx.push({k:'star',x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,g:0,life:rand(.4,.8),max:.8});}}
+function updFx(dt){for(const p of fx){p.life-=dt;p.vy+=p.g*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;}fx=fx.filter(p=>p.life>0);}
+function drawFx(){for(const p of fx){const a=clamp(p.life/p.max*1.6,0,1);ctx.globalAlpha=a;
+  if(p.k==='txt')txt(p.text,p.x,p.y,p.size,p.col,'center',{w:'800',stroke:'#1b1420',sw:3});
+  else if(p.k==='drop'){ctx.fillStyle=p.col;ell(p.x,p.y,p.r*.8,p.r*1.2);ctx.fill();}
+  else if(p.k==='puff'){ctx.globalAlpha=a*.6;ctx.fillStyle=p.col;circ(p.x,p.y,p.r*(1.7-p.life/p.max));ctx.fill();}
+  else{ctx.fillStyle='#ffe27a';star(p.x,p.y,2.6);}
+  ctx.globalAlpha=1;}}
+
+// ---------- more backgrounds ----------
+function buildStudy(){const c=mk(),g=c.getContext('2d'),r=rng(11);
+  P(g,0,0,W,H,'#2f3b33');for(let x=0;x<W;x+=24){P(g,x,0,1,200,'#283229');}
+  // bookshelf
+  P(g,0,24,W,112,'#4a3524');P(g,0,24,W,3,'#6a4d34');
+  for(let row=0;row<3;row++){const y=30+row*36;P(g,0,y+30,W,4,'#6a4d34');let x=4;while(x<W-6){const w=3+Math.floor(r()*5),h=18+Math.floor(r()*11);const col=['#7a1f2b','#27496d','#2f6b45','#8a6a2a','#4b2c5e','#6e6e74','#a3402a'][Math.floor(r()*7)];P(g,x,y+30-h,w,h,col);if(r()<.5)P(g,x,y+30-h+3,w,1,'#e9c46a');x+=w+1+(r()<.08?6:0);}}
+  // wainscot and floor
+  P(g,0,136,W,70,'#3b2a1d');P(g,0,136,W,2,'#5a4230');for(let x=0;x<W;x+=40){P(g,x+4,144,32,54,'#33241a');}
+  P(g,0,206,W,64,'#5b2d2d');P(g,0,206,W,2,'#7a4040');for(let x=0;x<W;x+=16)P(g,x,214+((x/16)%2)*8,8,2,'#6b3636');
+  // chair
+  P(g,26,150,72,62,'#6b1f2a');P(g,26,150,72,4,'#8a2c3a');P(g,22,146,8,70,'#3b2a1d');P(g,94,146,8,70,'#3b2a1d');P(g,20,142,12,6,'#e9c46a');P(g,92,142,12,6,'#e9c46a');
+  return c;}
+function buildFair(tank){const c=mk(),g=c.getContext('2d'),r=rng(tank?5:9);
+  for(let y=0;y<200;y+=4){const k=y/200;P(g,0,y,W,4,`rgb(${Math.round(92+k*90)},${Math.round(170+k*50)},${Math.round(232+k*10)})`);}
+  for(const [cx,cy] of [[70,34],[190,22],[330,40],[430,26]]){P(g,cx,cy,34,7,'#fff');P(g,cx+6,cy-5,20,5,'#fff');P(g,cx+4,cy+7,26,3,'#e6f1fb');}
+  // far trees and steeple
+  for(let x=0;x<W;x+=14){const h=18+Math.floor(r()*14);P(g,x,186-h,14,h+14,'#3f8a4a');P(g,x+2,186-h-4,10,4,'#3f8a4a');}
+  P(g,20,120,26,70,'#e9e2d0');P(g,20,120,26,3,'#c9c0ad');for(let i=0;i<13;i++)P(g,33-i,120-i*2-2,i*2+1,2,'#8a3a2a');P(g,32,84,2,10,'#e9c46a');P(g,29,88,8,2,'#e9c46a');P(g,29,138,8,14,'#5a4630');
+  // tent
+  const tx=tank?96:330;for(let i=0;i<8;i++)P(g,tx+i*12,150,12,44,i%2?'#f4f1e6':'#d8453a');for(let i=0;i<24;i++){P(g,tx+48-i*2,150-24+i,i*4,1,i%4<2?'#d8453a':'#f4f1e6');}P(g,tx+47,118,2,10,'#5a4630');P(g,tx+49,118,8,5,'#e9c46a');
+  // bunting
+  for(let i=0;i<24;i++){const x=i*20+6,y=58+Math.round(Math.sin(i/23*Math.PI)*14);P(g,x-10,y-1,20,1,'#5a4630');const col=['#d8453a','#e9c46a','#3a7bd5','#4caf50'][i%4];for(let k=0;k<6;k++)P(g,x-3+Math.floor(k/2),y+k,6-k,1,col);}
+  // grass
+  P(g,0,196,W,74,'#58a84e');P(g,0,196,W,2,'#7cc96b');for(let i=0;i<120;i++){P(g,r()*W,200+r()*66,2,1,r()<.5?'#4b9643':'#6dbb5f');}
+  return c;}
+BG.study=buildStudy();BG.fair=buildFair(true);BG.fair2=buildFair(false);
+
+// ---------- input ----------
+const keys={};let touchSeen=coarse,kbd=false;
+const inp={act:false,ax:0,ay:0,brake:false};
+let actEdge=false,lastTap=null;const ptrs=new Map();
+const tilt={on:false,x:0,y:0,zx:null,zy:null};
+function tiltAsk(){try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)DeviceOrientationEvent.requestPermission().catch(()=>{});}catch(e){}tilt.zx=null;}
+addEventListener('deviceorientation',e=>{if(e.beta==null||e.gamma==null)return;let a=0;try{a=(screen.orientation&&screen.orientation.angle)||window.orientation||0;}catch(_){}
+  let x,y;if(a===90){x=e.beta;y=-e.gamma;}else if(a===270||a===-90){x=-e.beta;y=e.gamma;}else{x=e.gamma;y=e.beta;}
+  if(tilt.zx==null){tilt.zx=x;tilt.zy=y;}if(Math.abs(x-tilt.zx)>4||Math.abs(y-tilt.zy)>4)tilt.on=true;if(!tilt.on)return;tilt.x=clamp((x-tilt.zx)/22,-1.2,1.2);tilt.y=clamp((y-tilt.zy)/22,-1.2,1.2);});
+const BTN_A={x:46,y:222,r:27},BTN_B={x:106,y:242,r:17},BAR={x:444,y0:74,y1:238},PAD={x:418,y:196,r:44};
+function readInput(){let ax=0,ay=0,brake=!!keys.Control;
+  if(keys.ArrowLeft)ax-=1;if(keys.ArrowRight)ax+=1;if(keys.ArrowUp)ay-=1;if(keys.ArrowDown)ay+=1;
+  for(const p of ptrs.values()){if(p.role==='brake')brake=true;if(p.role==='bar')ay=clamp((p.y-(BAR.y0+BAR.y1)/2)/((BAR.y1-BAR.y0)/2),-1,1);if(p.role==='pad'){ax=clamp((p.x-PAD.x)/PAD.r,-1,1);ay=clamp((p.y-PAD.y)/PAD.r,-1,1);}}
+  inp.ax=ax;inp.ay=ay;inp.brake=brake;inp.act=actEdge;actEdge=false;}
+function drawTouch(){if(!touchSeen||!M||M.phase!=='play')return;
+  const ring=(b,label,on)=>{ctx.fillStyle=on?'rgba(255,255,255,.34)':'rgba(255,255,255,.16)';circ(b.x,b.y,b.r);ctx.fill();ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=1.4;circ(b.x,b.y,b.r);ctx.stroke();txt(label,b.x,b.y+.5,b.r>20?10:7,'rgba(255,255,255,.92)','center',{w:'800'});};
+  let roles={};for(const p of ptrs.values())roles[p.role]=p;
+  if(!M.noBtn)ring(BTN_A,M.actLabel||'GO',!!roles.act);if(M.brake)ring(BTN_B,'BRAKE',!!roles.brake);
+  if(M.pad==='bar'){ctx.fillStyle='rgba(255,255,255,.14)';rr(BAR.x-13,BAR.y0-8,26,BAR.y1-BAR.y0+16,13);ctx.fill();ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=1.2;rr(BAR.x-13,BAR.y0-8,26,BAR.y1-BAR.y0+16,13);ctx.stroke();const ky=(BAR.y0+BAR.y1)/2+inp.ay*(BAR.y1-BAR.y0)/2;ctx.fillStyle='rgba(255,255,255,.55)';circ(BAR.x,ky,10);ctx.fill();}
+  if(M.pad==='pad'){ctx.fillStyle='rgba(255,255,255,.13)';circ(PAD.x,PAD.y,PAD.r);ctx.fill();ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=1.2;circ(PAD.x,PAD.y,PAD.r);ctx.stroke();ctx.fillStyle='rgba(255,255,255,.55)';circ(PAD.x+inp.ax*PAD.r*.7,PAD.y+inp.ay*PAD.r*.7,11);ctx.fill();}
+}
+
+// ---------- buttons ----------
+let hits=[],sel=0;
+function btn(x,y,w,h,label,fn,o={}){const i=hits.length;hits.push({x,y,w,h,fn});const on=kbd&&sel===i;
+  ctx.fillStyle=o.bg||'rgba(18,14,24,.93)';rr(x,y,w,h,o.r||8);ctx.fill();ctx.strokeStyle=on?'#ffe27a':(o.line||'rgba(240,225,190,.75)');ctx.lineWidth=on?2.4:1.2;rr(x,y,w,h,o.r||8);ctx.stroke();
+  const size=o.size||12,lines=wrap(label,w-14,size),lh=size+2;lines.forEach((l,k)=>txt(l,x+w/2,y+h/2+(k-(lines.length-1)/2)*lh+.5,size,o.col||'#fff','center',{w:'800'}));}
+function panel(x,y,w,h,line='rgba(240,225,190,.85)'){ctx.fillStyle='rgba(12,10,20,.93)';rr(x,y,w,h,10);ctx.fill();ctx.strokeStyle=line;ctx.lineWidth=1.4;rr(x,y,w,h,10);ctx.stroke();}
+function hud(left,mid,right){ctx.fillStyle='rgba(10,8,14,.82)';ctx.fillRect(0,0,W,22);ctx.fillStyle='rgba(233,196,106,.5)';ctx.fillRect(0,22,W,1);txt(left,10,11.5,10,'#e9c46a','left',{w:'800'});if(mid)txt(mid,240,11.5,10,'#fff','center',{w:'800'});txt(right,W-50,11.5,10,'#7dffb0','right',{w:'800'});}
+const homeOK=()=>state==='quiz'||state==='mg'||state==='final';
+function goHome(){if(G)save();M=null;fx=[];ptrs.clear();paused=false;state='menu';sel=0;gt=0;sfx('blip');}
+function drawHome(){const x=W-36,y=11;ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.moveTo(x-7,y);ctx.lineTo(x,y-6.5);ctx.lineTo(x+7,y);ctx.lineTo(x+4.6,y);ctx.lineTo(x+4.6,y+5.5);ctx.lineTo(x+1.4,y+5.5);ctx.lineTo(x+1.4,y+1.6);ctx.lineTo(x-1.4,y+1.6);ctx.lineTo(x-1.4,y+5.5);ctx.lineTo(x-4.6,y+5.5);ctx.lineTo(x-4.6,y);ctx.closePath();ctx.fill();}
+function drawMute(){const x=W-14,y=11;ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.moveTo(x-6,y-2);ctx.lineTo(x-3,y-2);ctx.lineTo(x+1,y-5);ctx.lineTo(x+1,y+5);ctx.lineTo(x-3,y+2);ctx.lineTo(x-6,y+2);ctx.closePath();ctx.fill();ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=1.1;if(muted){ctx.beginPath();ctx.moveTo(x+3,y-3);ctx.lineTo(x+7,y+3);ctx.moveTo(x+7,y-3);ctx.lineTo(x+3,y+3);ctx.stroke();}else{ctx.beginPath();ctx.arc(x+2,y,3.4,-.8,.8);ctx.stroke();}}
+
+// ---------- run state ----------
+let state='gag',G=LS.get('craniac_save',null),best=LS.get('craniac_best',0),paused=false,gt=0,FIN=null,M=null;
+function deckDraw(){let d=LS.get('craniac_deck',[]);if(!Array.isArray(d)||!d.length){d=Q.map((_,i)=>i);for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]];}}let i=d.pop();if(!(i>=0&&i<Q.length))i=0;LS.set('craniac_deck',d);return i;}
+function save(){if(G)LS.set('craniac_save',G);}
+function newRun(){G={round:0,qi:0,score:0,streak:0,right:0,asked:0,stage:'quiz',cur:deckDraw(),pick:null,last:0,mg:0,order:mgOrder()};save();enterRun();}
+function enterRun(){fx=[];sel=0;if(!G){state='menu';return;}if(G.stage==='mg'){if(!Array.isArray(G.order)||G.order.some(k=>!MG[k]))G.order=mgOrder();startMG(G.order[G.mg%G.order.length],0,false);}else{if(!(G.cur>=0&&G.cur<Q.length))G.cur=deckDraw();state='quiz';revT=G.pick==null?0:9;qT=0;}}
+let revT=0,qT=0;
+function answer(i){if(!G||G.pick!=null)return;const q=Q[G.cur];G.pick=i;G.asked++;revT=0;
+  if(i===q[4]){G.streak++;G.right++;G.last=100+20*Math.min(G.streak-1,5);G.bish=G.streak%5===0?1:0;if(G.bish)G.last+=200;G.score+=G.last;sfx('good');fxStars(62,120,10);}else{G.streak=0;G.last=0;G.bish=0;sfx('bad');}save();}
+function cont(){if(!G||G.pick==null||revT<.35)return;G.pick=null;G.qi++;sel=0;qT=0;
+  if(G.qi>=PER){G.qi=0;G.round++;if(G.round>=ROUNDS){finish();return;}G.stage='mg';save();enterRun();return;}
+  G.cur=deckDraw();save();sfx('blip');}
+function finish(){FIN={score:G.score,right:G.right,asked:G.asked,isBest:G.score>best,win:G.score>=2500,first:G.score>=2500&&!hatWon};if(G.score>best){best=G.score;LS.set('craniac_best',best);}G=null;LS.del('craniac_save');state='final';gt=0;sfx('ta');}
+
+// ---------- menu ----------
+function drawMenu(){ctx.drawImage(BG.shop,0,0);const chs='CRANIAC'.split(''),xs=layout(chs);ctx.save();rr(SLAB.x,SLAB.y,SLAB.w,SLAB.h,0);ctx.clip();chs.forEach((c,i)=>carve(c,xs[i],LY));ctx.restore();
+  txt('SO YOU WANT TO BE A CANON LAWYER?',240,156,11,'#3d3530','center',{w:'800'});
+  person(50,FLOOR+4,CRANE,{s:1.2,t:gt,pose:'idle',face:'grin'});person(438,FLOOR+4,LAWYER,{s:1.2,t:gt,pose:'book',face:'smile',hat:LH(),seed:2});
+  if(G){btn(112,178,124,26,'CONTINUE',()=>{sfx('blip');enterRun();},{size:13,line:'#ffe27a'});btn(244,178,124,26,'NEW GAME',()=>{sfx('blip');newRun();},{size:13});}
+  else btn(165,178,150,26,'PLAY',()=>{sfx('blip');newRun();},{size:14,line:'#ffe27a'});
+  txt('Best: '+best+'  ·  '+rankOf(best),240,232,10,'#ffe9a8','center',{w:'800',stroke:'#1b1420',sw:3});
+}
+
+// ---------- quiz ----------
+function drawQuiz(){ctx.drawImage(BG.study,0,0);const q=Q[G.cur],picked=G.pick!=null,ok=picked&&G.pick===q[4];
+  person(62,214,LAWYER,{s:1.75,t:gt,pose:picked?(ok?'cheer':'idle'):'book',face:picked?(ok?'happy':'flat'):'smile',hat:LH()});
+  hud('ROUND '+(G.round+1)+' OF '+ROUNDS,'Question '+(G.qi+1)+' of '+PER,G.score+' pts');
+  panel(128,32,340,76);ctx.fillStyle='#1f8a4c';rr(138,24,104,16,8);ctx.fill();txt('THE CANON LAWYER',190,32.5,9,'#fff','center',{w:'800'});
+  if(G.streak>1){ctx.fillStyle='#e9c46a';rr(392,24,66,16,8);ctx.fill();txt('STREAK '+G.streak,425,32.5,8,'#2a1a10','center',{w:'800'});}
+  const size=q[2].length>110?11:12,lines=wrap(q[2],316,size),lh=size+3;const shown=Math.floor(qT*90);let rem=picked?1e9:shown;
+  lines.forEach((ln,i)=>{const part=ln.slice(0,Math.max(0,rem));rem-=ln.length+1;txt(part,140,74+(i-(lines.length-1)/2)*lh,size,'#f4efe6','left');});
+  if(!picked){
+    if(q[3]===0){YND.forEach((l,i)=>btn(128+i*116,120,108,40,l,()=>answer(i),{size:14}));if(!touchSeen)txt('Arrow keys and Space, or press Y, N or D',298,176,8,'#d8d2c6');}
+    else{q[3].forEach((l,i)=>btn(128,114+i*33,340,29,l,()=>answer(i),{size:l.length>52?9:11}));}
+  }else{
+    panel(128,114,340,124,ok?'#7dffb0':'#ff8a7a');
+    const ans=q[3]===0?YND[q[4]]:q[3][q[4]];
+    if(ok)txt('CORRECT   +'+G.last+(G.bish?'   five in a row!':''),140,128,12,'#7dffb0','left',{w:'800'});else{txt('NOT QUITE',140,128,12,'#ff8a7a','left',{w:'800'});}
+    const al=wrap('Answer: '+ans,316,10);al.forEach((l,i)=>txt(l,140,144+i*12,10,'#ffe9a8','left',{w:'800'}));
+    const y0=146+al.length*12,wl=wrap(q[5],316,10);wl.forEach((l,i)=>txt(l,140,y0+6+i*12.5,10,'#f4efe6','left'));
+    if(ok&&G.bish){const k=clamp(revT/.5,0,1),e=1-(1-k)*(1-k);person(500-64*e,238,BISHOP,{s:1.25,t:gt,pose:'cheer',face:'happy',hat:'zucchetto'});if(k>=1){ctx.fillStyle='#b0277f';rr(290,214,112,16,8);ctx.fill();txt('THE BISHOP IS PLEASED',346,222.5,8,'#fff','center',{w:'800'});if(Math.random()<.15)fxStars(rand(410,460),rand(150,200),2);}}
+    hits.push({x:0,y:22,w:W,h:H-22,fn:cont});
+    if(revT>.5&&Math.floor(gt*2.5)%2===0)txt(touchSeen?'TAP TO CONTINUE':'SPACE TO CONTINUE',298,250,10,'#e9c46a','center',{w:'800',stroke:'#1b1420',sw:3});
+  }
+  drawFx();
+}
+
+// ---------- final ----------
+function drawFinal(){ctx.drawImage(BG.study,0,0);const top=FIN.score>=RANKS[RANKS.length-1][0];
+  if(FIN.win){person(62,214,BISHOP,{s:1.75,t:gt,pose:'cheer',face:'happy',hat:'zucchetto'});const on=gt>1.5||!FIN.first&&hatWon;if(gt>1.5&&!hatWon){hatWon=true;LS.set('craniac_hat',true);sfx('ding');fxStars(440,146,14);}
+    person(440,214,LAWYER,{s:1.2,t:gt,pose:on?'cheer':'idle',face:on?'happy':'smile',hat:on?'biretta':undefined});if(!on){const k=clamp((gt-.5)/1,0,1);biretta(440,10+k*k*109,(1-k)*5,1.25);}}
+  else{person(62,214,LAWYER,{s:1.75,t:gt,pose:'book',face:'smile',hat:LH()});person(440,214,CRANE,{s:1.2,t:gt,pose:'cheer',face:'happy',seed:3});}
+  panel(128,34,280,196,'#e9c46a');txt('DECREE',268,52,11,'#e9c46a','center',{w:'800'});
+  txt('Be it known that the bearer is hereby named',268,72,9,'#d8d2c6');
+  txt(rankOf(FIN.score).toUpperCase(),268,100,rankOf(FIN.score).length>14?20:28,'#fff','center',{f:HEAVY,w:'400',stroke:'#2a1a10',sw:5});
+  txt(FIN.score+' points',268,132,14,'#7dffb0','center',{w:'800'});txt(FIN.right+' of '+FIN.asked+' questions right',268,150,10,'#f4efe6');
+  txt(FIN.isBest?'A new best score!':'Best: '+best,268,168,10,'#ffe9a8','center',{w:'800'});
+  ctx.fillStyle=FIN.score>=2500?'#b0277f':'#1f8a4c';circ(378,196,13);ctx.fill();ctx.fillStyle=FIN.score>=2500?'#d94aa6':'#57c98a';circ(378,196,9);ctx.fill();txt('+',378,196.5,12,'#fff','center',{w:'800'});
+  txt(top?'Baby Jesus loves canon law.':FIN.first?'And with it, the biretta.':'Given at the chancery of St. Somewhere.',250,200,8,FIN.first?'#ffe9a8':'#b8b0a4');
+  if(gt>1.2&&Math.floor(gt*2.5)%2===0)txt(touchSeen?'TAP TO CONTINUE':'SPACE TO CONTINUE',268,220,9,'#e9c46a','center',{w:'800'});
+  hits.push({x:0,y:0,w:W,h:H,fn:()=>{if(gt>1.2){state='menu';sel=0;}}});
+  if(top&&Math.random()<.2)fxStars(rand(130,410),rand(40,220),3);drawFx();
+}
+
+// =========================================================
+// MINI-GAMES
+// =========================================================
+const MGKEYS=['dunk','biretta','decree','pageant','whack','stamp','cannon'];
+function mgOrder(){let q=LS.get('craniac_mgq',[]);if(!Array.isArray(q))q=[];q=q.filter(k=>MGKEYS.includes(k));const out=[];while(out.length<Math.min(ROUNDS-1,MGKEYS.length)){if(!q.length){const a=MGKEYS.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}q=a.filter(k=>!out.includes(k)).concat(a.filter(k=>out.includes(k)));}out.push(q.shift());}LS.set('craniac_mgq',q);return out;}
+function startMG(key,level,practice){M=MG[key](level);M.key=key;M.practice=practice;M.phase='intro';M.pt=0;fx=[];ptrs.clear();state='mg';}
+function endMG(){const s=Math.max(0,Math.round(M.score));const pr=M.practice;const k='craniac_best_'+M.key;if(s>LS.get(k,0))LS.set(k,s);M=null;fx=[];
+  if(pr||!G){state='menu';sel=0;return;}G.score+=s;G.mg++;G.stage='quiz';G.cur=deckDraw();G.pick=null;save();enterRun();}
+function biretta(x,y,rot,sc=1){ctx.save();ctx.translate(x,y);ctx.rotate(rot);ctx.scale(sc,sc);ctx.fillStyle='#17171c';rr(-8,-4,16,8,1.6);ctx.fill();ctx.fillStyle='#2b2b34';for(const k of[-5,0,5]){ctx.beginPath();ctx.moveTo(k-1.2,-4);ctx.quadraticCurveTo(k,-8,k+1.2,-4);ctx.fill();}ctx.fillStyle='#1f8a4c';circ(0,-8,2.2);ctx.fill();ctx.restore();}
+function scroll(x,y,rot,sc=1){ctx.save();ctx.translate(x,y);ctx.rotate(rot);ctx.scale(sc,sc);ctx.fillStyle='#f3ead2';rr(-7,-2.5,14,5,2);ctx.fill();ctx.fillStyle='#d9ceb0';ctx.fillRect(-7,-2.5,2,5);ctx.fillRect(5,-2.5,2,5);ctx.fillStyle='#c0392b';circ(0,0,2);ctx.fill();ctx.restore();}
+const MG={};
+
+// ----- Dunk the Canon Lawyer -----
+MG.dunk=function(level){
+  const T={x:398,y:96},QUIPS=['Read that strictly. Canon 18.','A doubt of fact. Still dry.','That throw lacked canonical form.','Custom takes thirty years. Keep trying.','I see no just cause for that.','Ignorance of the target is no excuse.'],WET=['I appeal to the Rota!','Recourse! Ten useful days!','This was not in my decree.','Salus animarum... glub.'];
+  const m={name:'DUNK THE CANON LAWYER',hint:coarse?'Tilt your phone, or drag the pad on the right, to hold the gold ring on the target. Then press PITCH.':'The gold ring drifts. Move it onto the target with the Up and Down arrows, then press Shift or Space to pitch.',pad:'pad',actLabel:'PITCH',
+    balls:10,score:0,dunks:0,t:0,p:{x:0,y:36},ball:null,st:'sit',stT:0,py:0,wet:0,quip:null,quipT:0,R:16-Math.min(level,3)*1.5,over:false,endT:0,streak:0,mx:T.x,my:T.y,plank:0,turn:0,arm:0};
+  const PX=176,PY=276,PS=1.45,BX=205,BY=233;
+  m.begin=()=>{tiltAsk();};
+  m.update=dt=>{m.t+=dt;const lv=.6+level*.3+m.dunks*.04,two=tilt.on||touchSeen;
+    const dx=two?(Math.sin(m.t*1.1)*22+Math.sin(m.t*2.3+1)*8)*lv:Math.sin(m.t*.9)*3,dy=(Math.sin(m.t*1.5+2)*22+Math.sin(m.t*3.1)*8)*lv;
+    m.p.x=clamp(m.p.x+inp.ax*150*dt,-80,80);m.p.y=clamp(m.p.y+inp.ay*150*dt,-80,80);const tx=tilt.on?tilt.x*60:0,ty=tilt.on?tilt.y*60:0;
+    m.mx=clamp(T.x+dx+m.p.x+tx,150,470);m.my=clamp(T.y+dy+m.p.y+ty,30,230);m.quipT-=dt;m.wet-=dt;m.turn=Math.max(0,m.turn-dt);m.arm=Math.max(0,m.arm-dt);
+    if(inp.act&&!m.ball&&m.balls>0&&m.st==='sit'&&m.turn<=0){m.balls--;m.ball={k:0,x1:m.mx,y1:m.my};m.arm=.45;m.turn=0;sfx('whoosh');}
+    if(m.ball){m.ball.k+=dt/.42;if(m.ball.k>=1){const hit=Math.hypot(m.ball.x1-T.x,m.ball.y1-T.y)<m.R+3;
+      if(hit){m.dunks++;m.streak++;const pts=100+25*Math.min(m.streak-1,4);m.score+=pts;fxText('+'+pts,T.x,T.y-22,'#7dffb0',12);fxStars(T.x,T.y,10);sfx('ding');m.st='fall';m.stT=0;m.turn=2.3;m.R=Math.max(9,m.R-.7);}
+      else{m.streak=0;fxPuff(m.ball.x1,m.ball.y1,6);sfx('puff');m.quip=pick(QUIPS);m.quipT=2.2;}
+      m.ball=null;}}
+    m.stT+=dt;
+    if(m.st==='fall'){m.plank=Math.min(1,m.stT*6);m.py=Math.min(72,420*m.stT*m.stT);if(m.py>=72){m.st='under';m.stT=0;fxDrops(300,150,34);sfx('splash');m.quip=pick(WET);m.quipT=2.4;}}
+    else if(m.st==='under'){if(m.stT>.8){m.st='climb';m.stT=0;}}
+    else if(m.st==='climb'){m.py=72*(1-clamp(m.stT/.8,0,1));m.plank=1-clamp(m.stT/.5,0,1);m.wet=4;if(m.stT>=.8){m.st='sit';m.py=0;m.plank=0;}}
+    if(m.balls===0&&!m.ball&&m.st==='sit'&&m.turn<=0){m.endT+=dt;if(m.endT>.9)m.over=true;}
+  };
+  m.draw=()=>{ctx.drawImage(BG.fair,0,0);
+    // tank back and frame
+    ctx.fillStyle='#3d5a73';rr(252,146,96,74,3);ctx.fill();ctx.fillStyle='#6a4d34';ctx.fillRect(250,112,4,110);ctx.fillRect(346,112,4,110);ctx.fillRect(250,112,100,4);
+    ctx.fillStyle='#f4f1e6';rr(236,226,128,24,3);ctx.fill();ctx.strokeStyle='#d8453a';ctx.lineWidth=1.3;rr(236,226,128,24,3);ctx.stroke();txt('FR. ENNEKING',300,233.5,8,'#2a2220','center',{w:'800'});txt('THE DUNK TANK KING',300,243.5,8,'#d8453a','center',{w:'800'});
+    // plank
+    ctx.save();ctx.translate(258,122);ctx.rotate(m.plank*1.2);ctx.fillStyle='#b98a54';ctx.fillRect(0,-2,84,4);ctx.restore();
+    const sub=m.st==='under'||(m.st==='fall'&&m.py>40)||(m.st==='climb'&&m.py>30);
+    person(300,122+m.py,DUNKEE,{s:1,t:m.t,pose:m.st==='fall'?'panic':m.st==='under'?'panic':m.wet>0?'sad':'strum',face:m.st==='fall'||m.st==='under'?'panic':m.wet>0?'sad':'smile',wet:m.wet>0&&m.st!=='under'});
+    // water over him
+    ctx.fillStyle='rgba(70,150,220,.62)';ctx.beginPath();ctx.moveTo(254,220);ctx.lineTo(254,152);for(let x=254;x<=346;x+=4)ctx.lineTo(x,151+Math.sin(x*.2+m.t*4)*1.6);ctx.lineTo(346,220);ctx.closePath();ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(258,150,6,66);ctx.strokeStyle='#cfe6f5';ctx.lineWidth=1.4;rr(252,146,96,74,3);ctx.stroke();
+    // target arm
+    ctx.strokeStyle='#6a4d34';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(350,124);ctx.lineTo(T.x,124);ctx.lineTo(T.x,T.y);ctx.stroke();
+    for(const [k,c] of [[1,'#d8453a'],[.68,'#f4f1e6'],[.36,'#d8453a']]){ctx.fillStyle=c;circ(T.x,T.y,m.R*k);ctx.fill();}
+    // quip bubble
+    if(m.quipT>0&&m.quip){const w=Math.min(190,m.quip.length*4.4+16),bxr=274;ctx.globalAlpha=clamp(m.quipT*2,0,1);ctx.fillStyle='#fff';rr(bxr-w,44,w,15,7);ctx.fill();ctx.beginPath();ctx.moveTo(bxr-14,58);ctx.lineTo(bxr+4,66);ctx.lineTo(bxr-4,54);ctx.fill();txt(m.quip,bxr-w/2,52,7.5,'#2a2220','center',{w:'800'});ctx.globalAlpha=1;}
+    // aim ring
+    const on=Math.hypot(m.mx-T.x,m.my-T.y)<m.R+3;ctx.strokeStyle=on?'#7dffb0':'#ffe27a';ctx.lineWidth=2;circ(m.mx,m.my,9);ctx.stroke();ctx.beginPath();ctx.moveTo(m.mx-13,m.my);ctx.lineTo(m.mx-5,m.my);ctx.moveTo(m.mx+5,m.my);ctx.lineTo(m.mx+13,m.my);ctx.moveTo(m.mx,m.my-13);ctx.lineTo(m.mx,m.my-5);ctx.moveTo(m.mx,m.my+5);ctx.lineTo(m.mx,m.my+13);ctx.stroke();
+    // ball
+    {const tk=m.turn>0?clamp(Math.min(2.3-m.turn,m.turn)/.16,0,1):0,front=tk>.5,kx=Math.abs(tk*2-1);ctx.save();ctx.translate(PX,PY);ctx.scale(Math.max(.08,kx),1);
+      if(front)person(0,0,REDHEAD,{s:PS,t:m.t,pose:'cheer',face:'happy'});else person(0,0,REDHEAD,{s:PS,t:m.t,back:true,pose:m.arm>0?'reach':'hold'});ctx.restore();}
+    if(m.ball){const k=m.ball.k,x=BX+(m.ball.x1-BX)*k,y=BY+(m.ball.y1-BY)*k-Math.sin(Math.PI*k)*40;ctx.fillStyle='#f6f3e8';circ(x,y,6-3*k);ctx.fill();ctx.strokeStyle='#d8453a';ctx.lineWidth=.8;ctx.beginPath();ctx.arc(x,y,(6-3*k)*.7,.4,2.2);ctx.stroke();}
+    else if(m.balls>0&&m.turn<=0&&m.arm<=0){ctx.fillStyle='#f6f3e8';circ(BX,BY,5);ctx.fill();ctx.strokeStyle='#d8453a';ctx.lineWidth=.8;ctx.beginPath();ctx.arc(BX,BY,3.4,.4,2.2);ctx.stroke();}
+    drawFx();
+    hud('DUNK THE CANON LAWYER','Balls: '+m.balls,Math.round(m.score)+' pts');
+  };
+  return m;};
+
+// ----- Biretta Toss -----
+MG.biretta=function(level){
+  const GY=238,X0=66,Y0=178,GR=430,CAST=[BEARDED,STACHE,DUNKEE];
+  const m={name:'BIRETTA TOSS',hint:'Watch the power bar and the dotted arc. '+(coarse?'Press TOSS':'Press Shift or Space')+' to land a biretta on a passing head.',pad:null,actLabel:'TOSS',hats:12,score:0,t:0,fl:[],walk:[],streak:0,over:false,endT:0,pw:0,landed:0,arm:0};
+  const vel=p=>({vx:120+p*200,vy:-(215+p*85)});
+  function spawn(){const dir=Math.random()<.5?1:-1;const bp=!m.bish&&m.hats<9&&m.hats>1&&Math.random()<.3;if(bp)m.bish=true;return{sp:bp?BISHOP:pick(CAST),dir,x:dir>0?130:480,v:rand(20,34)*(1+level*.25),s:rand(1,1.18),hat:false,seed:rand(0,9),joy:0};}
+  for(let i=0;i<3;i++){const w=spawn();w.x=200+i*100;m.walk.push(w);}
+  m.update=dt=>{m.t+=dt;m.arm=Math.max(0,m.arm-dt*3);m.pw=.5-.5*Math.cos(m.t*(2.2+level*.3));
+    if(inp.act&&m.hats>0){m.hats--;const v=vel(m.pw);m.fl.push({x:X0,y:Y0,vx:v.vx,vy:v.vy,rot:0});m.arm=1;sfx('whoosh');}
+    m.walk.forEach((w,i)=>{w.x+=w.dir*w.v*dt;if(w.hat){w.joy+=dt;if(w.joy>2.6||w.x<110||w.x>500){m.walk[i]=spawn();}}else{if(w.x>462)w.dir=-1;if(w.x<150)w.dir=1;}});
+    for(const f of m.fl){f.vy+=GR*dt;f.x+=f.vx*dt;f.y+=f.vy*dt;f.rot+=dt*9;
+      if(f.vy>0)for(const w of m.walk){if(w.hat)continue;const hy=GY-62*w.s;if(Math.abs(f.x-w.x)<12*w.s&&f.y>=hy-5&&f.y<=hy+10){w.hat=true;w.joy=0;m.streak++;m.landed++;const pts=(w.sp===BISHOP?300:100)+25*Math.min(m.streak-1,4);m.score+=pts;fxText('+'+pts+'  '+(w.sp===BISHOP?'the Bishop!':w.sp.short),w.x,hy-18,m.streak>2?'#ffe27a':'#7dffb0',10);fxStars(w.x,hy,8);sfx('ding');f.dead=true;break;}}
+      if(!f.dead&&f.y>GY){f.dead=true;m.streak=0;fxPuff(f.x,GY,7);sfx('puff');}}
+    m.fl=m.fl.filter(f=>!f.dead);
+    if(m.hats===0&&!m.fl.length){m.endT+=dt;if(m.endT>1.1)m.over=true;}
+  };
+  m.draw=()=>{ctx.drawImage(BG.fair2,0,0);
+    void 0;
+    // crate of hats
+    ctx.fillStyle='#6e573c';rr(8,GY-18,26,18,2);ctx.fill();ctx.fillStyle='#8a6f4e';ctx.fillRect(8,GY-18,26,3);for(let i=0;i<Math.min(3,m.hats);i++)biretta(21,GY-22-i*7,0,.9);
+    // arc preview
+    {const v=vel(m.pw);let x=X0,y=Y0,vx=v.vx,vy=v.vy;ctx.fillStyle='rgba(255,255,255,.75)';for(let i=0;i<40;i++){vy+=GR*.04;x+=vx*.04;y+=vy*.04;if(y>GY)break;if(i%2===0){circ(x,y,1.2);ctx.fill();}}ctx.fillStyle='rgba(255,226,122,.9)';ell(x,GY,5,1.6);ctx.fill();}
+    const order=m.walk.slice().sort((a,b)=>a.s-b.s);
+    for(const w of order)person(w.x,GY,w.sp,{s:w.s,t:m.t,pose:w.hat?'cheer':'walk',face:w.hat?'happy':'smile',hat:w.hat?'biretta':w.sp===BISHOP?'zucchetto':null,seed:w.seed});
+    person(46,GY,CRANE,{s:1.2,t:m.t,pose:m.arm>0?'reach':'idle',face:'grin'});
+    if(m.hats>0&&m.arm<=0)biretta(60,Y0+6,0,1);
+    for(const f of m.fl)biretta(f.x,f.y,f.rot,1.1);
+    // power bar
+    ctx.fillStyle='rgba(10,8,14,.75)';rr(130,32,220,16,8);ctx.fill();const g=ctx.createLinearGradient(134,0,346,0);g.addColorStop(0,'#7dffb0');g.addColorStop(1,'#ffe27a');ctx.fillStyle=g;rr(134,36,Math.max(6,212*m.pw),8,4);ctx.fill();ctx.fillStyle='#fff';ctx.fillRect(133+212*m.pw,33,2,14);txt('NEAR',120,40.5,7,'#fff','right',{w:'800',stroke:'#1b1420',sw:2});txt('FAR',360,40.5,7,'#fff','left',{w:'800',stroke:'#1b1420',sw:2});txt('POWER',240,56,6,'#fff','center',{w:'800',stroke:'#1b1420',sw:2});
+    drawFx();
+    hud('BIRETTA TOSS','Birettas: '+m.hats,Math.round(m.score)+' pts');
+  };
+  return m;};
+
+// ----- Decree Delivery -----
+MG.decree=function(level){
+  const NAMES=['ST. ANNE PARISH','FINANCE COUNCIL','HOLY ROSARY','ALTAR SOCIETY','ST. ISIDORE','THE CHOIR','SACRED HEART','THE USHERS','ST. BONIFACE','YOUTH GROUP','PARISH COUNCIL','FISH FRY CREW'],COLS=['#e9d8a6','#c9d6e8','#f2c6b0','#cfe3c4','#e6cfe8','#f1e4c8','#d8c2a8'],ROOFS=['#8a3a2a','#4a5568','#6b4a2c','#35624a'];
+  const SP=165,N=12,RXS=112;
+  const m={name:'DECREE DELIVERY',hint:(coarse?'Slide the bar on the right to steer. TOSS throws a decree, BRAKE slows down.':'Up and Down arrows steer. Shift or Space tosses a decree. Ctrl brakes, Right arrow speeds up.')+' Every parish and parish group on the route gets a decree: land them on doorsteps and in mailboxes. Mind the windows.',pad:'bar',brake:true,actLabel:'TOSS',score:0,t:0,wx:0,ry:214,speed:70,dec:10,fl:[],houses:[],obs:[],crash:0,inv:0,over:false,endT:0,done:0};
+  const r=rng(31+level*7+Math.floor(Math.random()*999));
+  for(let i=0;i<N;i++)m.houses.push({x:300+i*SP,name:NAMES[i],col:COLS[Math.floor(r()*COLS.length)],roof:ROOFS[Math.floor(r()*ROOFS.length)],got:false,win:false});
+  const END=300+N*SP+90;
+  for(let x=470;x<END-260;x+=(140+r()*110)/(1+level*.15)){const k=['pot','goose','cone','mower','bundle','pot','goose','van'][Math.floor(r()*8)];m.obs.push({k,x,y:k==='van'?150:182+r()*60,vy:k==='goose'?(r()<.5?-1:1)*16:k==='van'?26:0,vx:k==='mower'?-28:0,hit:false});}
+  m.update=dt=>{m.t+=dt;m.crash-=dt;m.inv-=dt;
+    let ts=70*(1+level*.12);if(inp.ax>0)ts*=1.5;if(inp.ax<0||inp.brake)ts*=.5;if(m.crash>0)ts*=.3;if(m.over||m.wx+RXS>=END)ts=0;m.speed+=(ts-m.speed)*Math.min(1,dt*4);m.wx+=m.speed*dt;
+    m.ry=clamp(m.ry+inp.ay*100*dt,184,250);const RX=m.wx+RXS;
+    if(inp.act&&m.dec>0&&m.crash<=0&&RX<END){m.dec--;m.fl.push({x:RX+8,y:m.ry-30,vx:m.speed+28,vy:-235,rot:0});sfx('whoosh');}
+    for(const f of m.fl){f.x+=f.vx*dt;f.y+=f.vy*dt;f.rot+=dt*13;
+      let h=null,bd=1e9;for(const k of m.houses){const d=Math.abs(f.x-k.x);if(d<bd){bd=d;h=k;}}
+      const sx=f.x-m.wx;
+      if(!f.mb&&f.y<=154){f.mb=true;if(h&&!h.got&&Math.abs(f.x-(h.x+48))<11){h.got='box';m.done++;m.score+=150;fxText('MAILBOX! +150',sx,136,'#ffe27a',10);fxStars(sx,150,8);sfx('ding');f.dead=true;continue;}}
+      if(!f.dr&&f.y<=137){f.dr=true;if(h&&!h.got&&Math.abs(f.x-h.x)<17){h.got='step';m.done++;m.score+=100;fxText('DELIVERED +100',sx,120,'#7dffb0',10);sfx('good');f.dead=true;continue;}}
+      if(f.y<=100){f.dead=true;if(h&&!h.win&&Math.abs(f.x-(h.x-34))<12){h.win=true;m.score-=50;fxText('CRASH! -50',sx,84,'#ff8a7a',10);sfx('crash');}else{fxPuff(sx,104,5,'#6dbb5f');fxText('In the bushes',sx,96,'#f4efe6',8);sfx('puff');}}}
+    m.fl=m.fl.filter(f=>!f.dead);
+    for(const o of m.obs){o.x+=o.vx*dt;o.y+=o.vy*dt;if(o.k==='goose'&&(o.y<184||o.y>248))o.vy*=-1;if(o.k==='van'){if(o.y>206)o.vy=-22;if(o.y<150)o.vy=26;}
+      if(o.hit)continue;const hw=o.k==='van'?22:o.k==='mower'?15:12,hh=o.k==='van'?14:9;
+      if(Math.abs(o.x-RX)<hw&&Math.abs(o.y-m.ry)<hh){if(o.k==='bundle'){o.hit=true;m.dec+=5;fxText('+5 decrees',RXS,m.ry-52,'#ffe27a',10);sfx('good');}
+        else if(m.inv<=0){m.crash=.9;m.inv=2;if(m.dec>0){m.dec--;fx.push({k:'txt',text:'',x:0,y:0,vx:0,vy:0,g:0,life:.01,max:1,col:'#fff',size:1});}fxText(o.k==='goose'?'Honk!':'Oof!',RXS,m.ry-52,'#ff8a7a',11);sfx('bump');}}}
+    if(RX>=END-2&&!m.fl.length){m.endT+=dt;if(m.endT>1)m.over=true;}
+  };
+  function house(h,x){ctx.fillStyle='rgba(0,0,0,.15)';ctx.fillRect(x-50,128,104,8);ctx.fillStyle=h.col;ctx.fillRect(x-52,66,104,68);ctx.fillStyle='rgba(0,0,0,.08)';ctx.fillRect(x+30,66,22,68);
+    ctx.fillStyle=h.roof;ctx.beginPath();ctx.moveTo(x-60,68);ctx.lineTo(x,34);ctx.lineTo(x+60,68);ctx.closePath();ctx.fill();ctx.fillStyle='rgba(255,255,255,.12)';ctx.beginPath();ctx.moveTo(x-60,68);ctx.lineTo(x,34);ctx.lineTo(x-6,40);ctx.lineTo(x-50,68);ctx.fill();
+    if(/^(ST\.|HOLY|SACRED)/.test(h.name)){ctx.fillStyle='#e9c46a';ctx.fillRect(x-1.2,18,2.4,17);ctx.fillRect(x-5.5,23,11,2.4);}ctx.fillStyle='#6b4a2c';rr(x-9,102,18,32,2);ctx.fill();ctx.fillStyle='#e9c46a';circ(x+5,119,1.3);ctx.fill();ctx.fillStyle=h.got==='step'?'#7dffb0':'#d9d2c0';rr(x-16,134,32,5,1.5);ctx.fill();if(h.got==='step')scroll(x,133,.3,.9);
+    // window
+    ctx.fillStyle='#fff';rr(x-46,84,24,22,2);ctx.fill();ctx.fillStyle=h.win?'#3a4654':'#a9d4f2';ctx.fillRect(x-44,86,20,18);if(h.win){ctx.strokeStyle='#e8f3fb';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(x-34,95);ctx.lineTo(x-42,88);ctx.moveTo(x-34,95);ctx.lineTo(x-26,90);ctx.moveTo(x-34,95);ctx.lineTo(x-30,103);ctx.moveTo(x-34,95);ctx.lineTo(x-41,101);ctx.stroke();}else{ctx.fillStyle='#fff';ctx.fillRect(x-35,86,2,18);ctx.fillRect(x-44,94,20,2);}
+    ctx.fillStyle='#fff';rr(x+18,84,22,22,2);ctx.fill();ctx.fillStyle='#a9d4f2';ctx.fillRect(x+20,86,18,18);ctx.fillStyle='#fff';ctx.fillRect(x+28,86,2,18);
+    // path, mailbox, bush
+    ctx.fillStyle='#cfc8b6';ctx.fillRect(x-7,139,14,12);ctx.fillStyle='#3f8a4a';circ(x-64,132,9);ctx.fill();circ(x-74,136,7);ctx.fill();
+    ctx.fillStyle='#5a4630';ctx.fillRect(x+47,146,2.5,14);ctx.fillStyle=h.got==='box'?'#7dffb0':'#3a7bd5';rr(x+41,138,15,9,3);ctx.fill();ctx.fillStyle='#d8453a';ctx.fillRect(x+55,h.got==='box'?133:139,1.5,6);ctx.fillRect(x+55,h.got==='box'?133:139,4,2.5);
+    txt(h.name,x+48,131,5.5,'#fff','center',{w:'800',stroke:'#1b1420',sw:2});}
+  function rider(x,y){const wob=m.crash>0?Math.sin(m.t*30)*.18:0,sp=m.wx/7,fl=m.inv>0&&m.crash<=0&&Math.floor(m.t*12)%2;if(fl)ctx.globalAlpha=.55;
+    ctx.fillStyle='rgba(0,0,0,.25)';ell(x,y+1,20,3.4);ctx.fill();ctx.save();ctx.translate(x,y);ctx.rotate(wob);
+    ctx.strokeStyle='#22222a';ctx.lineWidth=1.8;for(const wx of[-12,13]){circ(wx,-7,7);ctx.stroke();ctx.lineWidth=.6;for(let i=0;i<4;i++){const a=sp+i*Math.PI/4;ctx.beginPath();ctx.moveTo(wx-Math.cos(a)*7,-7-Math.sin(a)*7);ctx.lineTo(wx+Math.cos(a)*7,-7+Math.sin(a)*7);ctx.stroke();}ctx.lineWidth=1.8;}
+    ctx.strokeStyle='#c0392b';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-12,-7);ctx.lineTo(-3,-19);ctx.lineTo(9,-19);ctx.lineTo(13,-7);ctx.moveTo(-3,-19);ctx.lineTo(1,-7);ctx.lineTo(-12,-7);ctx.moveTo(9,-19);ctx.lineTo(10,-25);ctx.lineTo(14,-26);ctx.stroke();
+    ctx.fillStyle='#b98a54';rr(12,-25,11,8,1.5);ctx.fill();for(let i=0;i<Math.min(3,m.dec);i++)scroll(15+i*3,-27,1.3,.7);
+    ctx.save();ctx.translate(-2,-13);person(0,0,LAWYER,{s:.78,t:m.t,pose:m.crash>0?'panic':'run',face:m.crash>0?'panic':'grin',hat:LH()});ctx.restore();
+    ctx.restore();ctx.globalAlpha=1;}
+  function obst(o,x){const y=o.y;
+    if(o.k==='pot'){ctx.fillStyle='#22262c';ell(x,y,13,5);ctx.fill();ctx.fillStyle='#14171b';ell(x+1,y+1,9,3);ctx.fill();}
+    else if(o.k==='cone'){ctx.fillStyle='rgba(0,0,0,.25)';ell(x,y+1,8,2.5);ctx.fill();ctx.fillStyle='#f08a24';ctx.beginPath();ctx.moveTo(x-6,y);ctx.lineTo(x,y-16);ctx.lineTo(x+6,y);ctx.closePath();ctx.fill();ctx.fillStyle='#fff';ctx.fillRect(x-3.4,y-9,6.8,2.4);}
+    else if(o.k==='goose'){const b=Math.sin(m.t*8+o.x)*1;ctx.fillStyle='rgba(0,0,0,.25)';ell(x,y+1,9,2.6);ctx.fill();ctx.fillStyle='#f4f1e6';ell(x,y-7+b,8,5.5);ctx.fill();ctx.fillStyle='#3a3a40';rr(x-9,y-19+b,3.4,12,1.6);ctx.fill();circ(x-8,y-19+b,3);ctx.fill();ctx.fillStyle='#fff';ctx.fillRect(x-10,y-18+b,3,1.4);ctx.fillStyle='#f08a24';ctx.fillRect(x-14,y-19.5+b,4,1.8);ctx.fillRect(x-2,y-2,1.4,3);ctx.fillRect(x+2,y-2,1.4,3);}
+    else if(o.k==='mower'){ctx.fillStyle='rgba(0,0,0,.25)';ell(x,y+1,18,3.4);ctx.fill();ctx.fillStyle='#2f8a3e';rr(x-16,y-13,30,10,3);ctx.fill();ctx.fillStyle='#e9c46a';rr(x-16,y-10,8,4,1);ctx.fill();ctx.fillStyle='#22222a';circ(x-10,y-3,4);ctx.fill();circ(x+9,y-4,5);ctx.fill();ctx.save();ctx.translate(x+3,y-12);person(0,0,WALT,{s:.62,t:m.t,pose:'idle',face:'flat'});ctx.restore();}
+    else if(o.k==='van'){ctx.fillStyle='rgba(0,0,0,.25)';ell(x,y+2,24,4);ctx.fill();ctx.fillStyle='#e9e2d0';rr(x-22,y-22,44,22,5);ctx.fill();ctx.fillStyle='#8fb9d6';rr(x-17,y-19,34,8,2);ctx.fill();ctx.fillStyle='#b23a3a';ctx.fillRect(x-22,y-8,44,2.5);ctx.fillStyle='#22222a';circ(x-13,y,4.5);ctx.fill();circ(x+13,y,4.5);ctx.fill();txt('PARISH',x,y-4,4.5,'#5a4630','center',{w:'800'});}
+    else if(o.k==='bundle'&&!o.hit){const b=Math.sin(m.t*5)*1.5;ctx.fillStyle='rgba(0,0,0,.25)';ell(x,y+1,9,2.4);ctx.fill();scroll(x-3,y-6+b,.2,1.1);scroll(x+3,y-9+b,-.2,1.1);scroll(x,y-13+b,0,1.1);ctx.fillStyle='rgba(255,226,122,.5)';circ(x,y-9+b,12+Math.sin(m.t*6)*1.5);ctx.globalAlpha=.25;ctx.fill();ctx.globalAlpha=1;}}
+  m.draw=()=>{const ox=m.wx;
+    for(let y=0;y<60;y+=6){ctx.fillStyle=`rgb(${120+y},${190+y*.5|0},240)`;ctx.fillRect(0,y,W,6);}
+    ctx.fillStyle='#63b257';ctx.fillRect(0,56,W,96);ctx.fillStyle='#57a44c';for(let i=0;i<20;i++){const x=((i*53-ox*1)%(W+40)+W+40)%(W+40)-20;ctx.fillRect(x,70+(i*37)%70,3,1.5);}
+    ctx.fillStyle='#bdb6a6';ctx.fillRect(0,150,W,12);ctx.fillStyle='#a39c8c';for(let x=-((ox)%24);x<W;x+=24)ctx.fillRect(x,150,1,12);ctx.fillStyle='#8f8878';ctx.fillRect(0,161,W,3);
+    ctx.fillStyle='#4a4d55';ctx.fillRect(0,164,W,94);ctx.fillStyle='#e9e2d0';for(let x=-((ox)%40);x<W;x+=40)ctx.fillRect(x,209,20,2.5);ctx.fillStyle='#63b257';ctx.fillRect(0,258,W,12);ctx.fillStyle='#8f8878';ctx.fillRect(0,256,W,3);
+    // trees between houses
+    for(const h of m.houses){const x=h.x-ox+82;if(x<-30||x>W+30)continue;ctx.fillStyle='#6b4a2c';ctx.fillRect(x-2,112,4,30);ctx.fillStyle='#3f8a4a';circ(x,100,15);ctx.fill();ctx.fillStyle='#4f9d58';circ(x-5,95,8);ctx.fill();}
+    for(const h of m.houses){const x=h.x-ox;if(x>-80&&x<W+80)house(h,x);}
+    {const x=END-ox+40;if(x<W+120){ctx.fillStyle='#d9d2c0';ctx.fillRect(x-40,40,150,96);ctx.fillStyle='#8a3a2a';ctx.fillRect(x-46,34,162,8);ctx.fillStyle='#6b4a2c';rr(x+22,96,26,40,2);ctx.fill();ctx.fillStyle='#17171c';rr(x-10,54,90,18,3);ctx.fill();txt('THE CHANCERY',x+35,63.5,9,'#e9c46a','center',{w:'800'});ctx.fillStyle='#e9e2d0';for(let i=0;i<8;i++)ctx.fillRect(END-ox-6,164+i*12,6,6);}}
+    for(const f of m.fl){const k=clamp((f.y-100)/120,0,1);scroll(f.x-ox,f.y,f.rot,.7+k*.5);}
+    const list=m.obs.filter(o=>{const x=o.x-ox;return x>-50&&x<W+50&&!(o.k==='bundle'&&o.hit);}).map(o=>({y:o.y,d:()=>obst(o,o.x-ox)}));list.push({y:m.ry,d:()=>rider(RXS,m.ry)});list.sort((a,b)=>a.y-b.y).forEach(o=>o.d());
+    drawFx();
+    hud('DECREE DELIVERY','Decrees: '+m.dec+'   Delivered: '+m.done+' of '+N,Math.round(m.score)+' pts');
+    const k=clamp((m.wx+RXS)/END,0,1);ctx.fillStyle='rgba(10,8,14,.6)';rr(150,26,180,5,2.5);ctx.fill();ctx.fillStyle='#e9c46a';rr(150,26,Math.max(4,180*k),5,2.5);ctx.fill();
+  };
+  return m;};
+// ----- Baby Jesus Loves Canon Law (the Christmas pageant) -----
+function buildStage(){const c=mk(),g=c.getContext('2d'),r=rng(21);
+  P(g,0,0,W,H,'#1a1426');P(g,30,22,420,186,'#1b2a5c');
+  for(let y=22;y<150;y+=6)P(g,30,y,420,6,`rgb(${20+Math.round((y-22)/6)},${34+Math.round((y-22)/4)},${84+Math.round((y-22)/3)})`);
+  for(let i=0;i<70;i++){const x=34+r()*412,y=26+r()*110;P(g,x,y,1,1,r()<.3?'#fff':'#c9d6ff');}
+  for(let x=30;x<450;x+=4){const h=22+Math.round(Math.sin(x*.021)*10+Math.sin(x*.05+2)*5);P(g,x,206-h,4,h,'#263d2e');}
+  for(let x=30;x<450;x+=4){const h=10+Math.round(Math.sin(x*.03+1)*6);P(g,x,206-h,4,h,'#2f4d38');}
+  // floor
+  P(g,0,206,W,64,'#8a633c');P(g,0,206,W,2,'#b3875a');for(let y=218;y<H;y+=12)P(g,0,y,W,1,'#6f4e2e');for(let i=0;i<30;i++)P(g,(i*67)%W,208+((i*5)%5)*12,1,10,'#6f4e2e');
+  // curtains
+  for(const [x0,dir] of [[0,1],[444,-1]]){for(let i=0;i<6;i++)P(g,x0+i*6,0,6,212+(dir>0?i:5-i)*-2+8,i%2?'#8a1f2b':'#a8283a');P(g,x0,150,36,4,'#e9c46a');}
+  P(g,0,0,W,22,'#8a1f2b');for(let x=0;x<W;x+=24){P(g,x,22,24,3,'#a8283a');P(g,x+4,25,16,2,'#a8283a');P(g,x+8,27,8,2,'#a8283a');}P(g,0,20,W,2,'#e9c46a');
+  for(let x=14;x<W;x+=30){P(g,x,264,6,3,'#3a2a1a');P(g,x+1,262,4,2,'#ffe9a8');}
+  return c;}
+BG.stage=buildStage();
+const KID={skin:'#f1c5a5',skinS:'#d9a888',hair:'#6b4a2c',hairH:'#8a6642',style:'short',shirt:'#f6f3ea',shirtS:'#dedacc',top:'tee',pants:'#f6f3ea',shoe:'#2a2a2e',bw:14};
+const KID2=Object.assign({},KID,{skin:'#c98f66',skinS:'#b07a54',hair:'#241a14',hairH:'#3a2c22'});
+function sheepKid(x,y,t,sp){const s=.78,hy=y-47*s;ctx.fillStyle='#f6f3ea';for(let i=0;i<9;i++){const a=i/9*Math.PI*2;circ(x+Math.cos(a)*13*s,hy+Math.sin(a)*12*s,6*s);ctx.fill();}ctx.fillStyle='#2a2a2e';ell(x-17*s,hy+2,3,5);ctx.fill();ell(x+17*s,hy+2,3,5);ctx.fill();person(x,y,sp,{s,t,pose:'run',face:'happy'});}
+function angelKid(x,y,t){ctx.strokeStyle='rgba(230,230,240,.7)';ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(x,y-50);ctx.lineTo(x+8,22);ctx.stroke();const f=Math.sin(t*9)*.25;ctx.fillStyle='#fff';ctx.save();ctx.translate(x,y-26);for(const d of[-1,1]){ctx.save();ctx.scale(d,1);ctx.rotate(-.5+f);ell(13,0,11,5);ctx.fill();ctx.restore();}ctx.restore();person(x,y,KID2,{s:.78,t,pose:'cheer',face:'happy'});ctx.strokeStyle='#e9c46a';ctx.lineWidth=1.3;ctx.beginPath();ctx.ellipse(x,y-60,8,2.4,0,0,Math.PI*2);ctx.stroke();}
+function biscuit(x,y,t){const b=Math.abs(Math.sin(t*13))*2;ctx.fillStyle='rgba(0,0,0,.25)';ell(x,y,13,2.5);ctx.fill();ctx.fillStyle='#b9743a';for(const [dx,ph] of [[-7,0],[-3,1.6],[5,.8],[9,2.4]])rr(x+dx-1.5,y-7+Math.sin(t*13+ph)*1.5,3,7,1.4),ctx.fill();ctx.fillStyle='#d99a55';ell(x,y-10-b,12,6);ctx.fill();ctx.save();ctx.translate(x-11,y-13-b);ctx.rotate(-.6+Math.sin(t*20)*.5);rr(-1.3,-8,2.6,9,1.3);ctx.fill();ctx.restore();circ(x+12,y-15-b,6);ctx.fill();ctx.fillStyle='#f3dcb8';ell(x+16,y-13-b,3.6,2.8);ctx.fill();ctx.fillStyle='#8a5326';ell(x+8,y-17-b,2.4,4.4);ctx.fill();ctx.fillStyle='#1d1410';circ(x+13.5,y-16.5-b,1);ctx.fill();circ(x+19,y-13.6-b,1.1);ctx.fill();ctx.fillStyle='#d8453a';rr(x+6,y-11-b,5,1.6,.8);ctx.fill();}
+MG.pageant=function(level){
+  const NAMES=['General Norms','The People of God','The Teaching Office','The Sanctifying Office','Temporal Goods','Sanctions','Processes'],NUM=['I','II','III','IV','V','VI','VII'],COL=['#7a1f2b','#1f4d7a','#2f6f3e','#7a1f2b','#5a3a7a','#1f4d7a','#2f6f3e'];
+  const D=1050,LX=150,FY=222;
+  const m={name:'BABY JESUS LOVES CANON LAW',hint:(coarse?'Carry the seven books of the Code to the stable. Tilt your phone, or drag the pad, left and right to keep the tower straight. STEADY braces for a bump.':'Carry the seven books of the Code to the stable. Left and Right arrows keep the tower straight. Shift or Space braces for a bump.'),pad:'pad',actLabel:'STEADY',
+    score:0,over:false,t:0,d:0,n:7,th:0,om:0,brace:0,cool:0,obs:[],next:3,loose:[],done:false,endT:0,msg:null,msgT:0,v:0,woof:0};
+  m.begin=()=>{tiltAsk();};
+  const drop=()=>{if(m.n<=0)return;m.n--;const dir=Math.sign(m.th)||1;m.loose.push({x:LX+14+m.th*m.n*2.6,y:FY-30-LAWYER.leg*1.15-m.n*6,vx:dir*rand(40,70),vy:-60,rot:0,vr:dir*rand(4,8),col:COL[m.n],life:2.2});m.msg='There goes Book '+NUM[m.n]+': '+NAMES[m.n];m.msgT=2.4;m.th=0;m.om=0;sfx('bump');shake=2;if(m.n===0){m.endT=0;m.done=true;}};
+  m.update=dt=>{m.t+=dt;m.msgT-=dt;m.cool-=dt;m.brace-=dt;m.woof-=dt;
+    for(const b of m.loose){b.life-=dt;b.vy+=420*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.rot+=b.vr*dt;if(b.y>FY-4){b.y=FY-4;if(Math.abs(b.vy)>60){b.vy*=-.3;b.vx*=.5;b.vr*=.4;sfx('thud');}else{b.vy=0;b.vx=0;b.vr=0;}}b.x-=m.v*dt;}
+    m.loose=m.loose.filter(b=>b.life>0);
+    if(m.done){m.v=0;m.endT+=dt;if(m.endT>1.8)m.over=true;return;}
+    if(inp.act&&m.cool<=0){m.brace=.9;m.cool=1.7;sfx('blip');}
+    const br=m.brace>0,ax=clamp(inp.ax+(tilt.on?tilt.x*1.4:0),-1,1);
+    const A=2.1+level*.5;
+    m.om+=(A*m.th+ax*5.2+Math.sin(m.t*1.7)*.9*(m.v/30)+Math.sin(m.t*.63+1)*.5)*dt;m.om*=1-(br?5:.9)*dt;if(br)m.th*=1-2.5*dt;m.th+=m.om*dt;
+    if(Math.abs(m.th)>=1)drop();
+    m.v=br?0:30*clamp(1.15-Math.abs(m.th)*1.1,.12,1);m.d+=m.v*dt;
+    // traffic on the stage
+    m.next-=dt;if(m.next<=0&&m.d<D-170){const k=pick(['sheep','sheep','angel','dog']);m.next=rand(3.2,5)-Math.min(level,3)*.4;
+      if(k==='dog'){m.obs.push({k,x:-30,v:150,hit:false});m.woof=1;sfx('bump');}else m.obs.push({k,x:W+30,v:-(k==='angel'?95:rand(70,100)),hit:false,sp:Math.random()<.5?KID:KID2,ph:rand(0,6)});}
+    for(const o of m.obs){o.x+=(o.v-m.v)*dt;if(!o.hit&&Math.abs(o.x-(LX+10))<12){o.hit=true;if(br){fxText('Steady!',LX+10,FY-90,'#7dffb0',9);m.score+=20;}else{m.om+=(o.v<0?-1:1)*(o.k==='angel'?1.5:1.9)*(m.n>0?1:0);fxPuff(LX+10,o.k==='angel'?FY-70:FY-10,5);sfx('puff');shake=1.5;}}}
+    m.obs=m.obs.filter(o=>o.x>-60&&o.x<W+60);
+    if(m.d>=D){m.d=D;m.done=true;m.endT=0;const bonus=Math.max(0,Math.round((70-m.t)*5));m.score+=m.n*100+(m.n>0?bonus:0);m.msg=m.n===7?'The whole Code, delivered!':'Delivered '+m.n+' of 7 books';m.msgT=3;fxStars(LX+60,FY-50,16);sfx('ding');}
+    if(m.t>95&&!m.done){m.done=true;m.endT=0;m.score+=m.n*40;m.msg='Curtain!';m.msgT=3;}
+  };
+  m.draw=()=>{ctx.drawImage(BG.stage,0,0);const cam=m.d-LX,sx=wx=>wx-cam;
+    // banner
+    ctx.fillStyle='#f6f1e2';rr(120,30,240,16,3);ctx.fill();ctx.strokeStyle='#b0277f';ctx.lineWidth=1.2;rr(120,30,240,16,3);ctx.stroke();txt('BABY JESUS LOVES CANON LAW',240,38.5,9,'#8a1f2b','center',{w:'800'});
+    ctx.strokeStyle='#cfc8b8';ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(132,30);ctx.lineTo(128,22);ctx.moveTo(348,30);ctx.lineTo(352,22);ctx.stroke();
+    ctx.save();ctx.beginPath();ctx.rect(36,22,408,248);ctx.clip();
+    // cardboard props
+    for(let i=0;i<9;i++){const x=sx(140+i*130);if(x<-40||x>W+40)continue;
+      if(i%3===0){ctx.fillStyle='#7a5a34';ctx.fillRect(x-2,150,4,58);ctx.fillStyle='#2f8a4a';for(let k=-2;k<=2;k++){ctx.save();ctx.translate(x,150);ctx.rotate(k*.55);ell(0,-14,4,15);ctx.fill();ctx.restore();}}
+      else if(i%3===1){ctx.fillStyle='#d9b45a';rr(x-16,190,32,18,3);ctx.fill();ctx.strokeStyle='#b08a3a';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x-16,196);ctx.lineTo(x+16,196);ctx.moveTo(x-16,202);ctx.lineTo(x+16,202);ctx.stroke();}
+      else{ctx.fillStyle='#f6f3ea';ell(x,192,14,9);ctx.fill();circ(x+12,186,6);ctx.fill();ctx.fillStyle='#2a2a2e';circ(x+15,186,2.6);ctx.fill();ctx.fillRect(x-8,199,2,9);ctx.fillRect(x+6,199,2,9);}}
+    // the stable
+    const stx=sx(D+86);if(stx<W+90){ctx.fillStyle='rgba(255,226,140,.16)';circ(stx,178,54);ctx.fill();ctx.fillStyle='#5a4028';ctx.fillRect(stx-40,150,5,58);ctx.fillRect(stx+35,150,5,58);ctx.beginPath();ctx.moveTo(stx-50,152);ctx.lineTo(stx,122);ctx.lineTo(stx+50,152);ctx.closePath();ctx.fill();ctx.fillStyle='#74552f';ctx.beginPath();ctx.moveTo(stx-44,150);ctx.lineTo(stx,126);ctx.lineTo(stx+44,150);ctx.closePath();ctx.fill();
+      ctx.fillStyle='#ffe27a';star(stx,104+Math.sin(m.t*2)*1.5,7);ctx.fillStyle='rgba(255,236,170,.5)';circ(stx,193,13+Math.sin(m.t*3));ctx.fill();ctx.fillStyle='#7a5a34';ctx.beginPath();ctx.moveTo(stx-13,194);ctx.lineTo(stx+13,194);ctx.lineTo(stx+9,206);ctx.lineTo(stx-9,206);ctx.closePath();ctx.fill();ctx.fillStyle='#e9c46a';ell(stx,193,12,3.4);ctx.fill();ctx.fillStyle='#fff7dc';ell(stx,191.5,7,2.2);ctx.fill();}
+    // traffic behind him
+    for(const o of m.obs){if(o.k==='angel')angelKid(o.x,FY-58+Math.sin(m.t*3+o.ph)*7,m.t+o.ph);}
+    // the lawyer and the tower
+    const walking=m.v>6&&!m.done;person(LX,FY,LAWYER,{s:1.15,t:m.t,pose:m.n>0?(walking?'walk':'idle'):'sad',face:m.n===0?'sad':m.done?'happy':Math.abs(m.th)>.6?'panic':'smile',hat:LH()});
+    const bx=m.done&&m.n>0?LX+44:LX+15,by=m.done&&m.n>0?FY-2:FY-27-LAWYER.leg*1.15-(walking?Math.abs(Math.sin(m.t*9))*1.5:0),th=m.done?0:m.th;
+    for(let i=0;i<m.n;i++){const x=bx+th*i*2.6+(m.done?0:Math.sin(m.t*5+i)*.3*i*.3),y=by-i*6;ctx.save();ctx.translate(x,y);ctx.rotate(th*.05*i);ctx.fillStyle=COL[i];rr(-10,-6,20,6,1.2);ctx.fill();ctx.fillStyle='#f3ead2';ctx.fillRect(-9,-5,1.5,4);ctx.fillStyle='#e9c46a';ctx.fillRect(-4,-5,.8,4);ctx.fillRect(5,-5,.8,4);txt(NUM[i],.5,-2.8,3.6,'#f3dfa0','center',{w:'800'});ctx.restore();}
+    if(m.n>0&&!m.done){ctx.fillStyle=LAWYER.skin;circ(bx-8,by-2,3);ctx.fill();circ(bx+8,by+1,3);ctx.fill();}
+    for(const b of m.loose){ctx.save();ctx.translate(b.x,b.y);ctx.rotate(b.rot);ctx.globalAlpha=clamp(b.life*2,0,1);ctx.fillStyle=b.col;rr(-10,-3,20,6,1.2);ctx.fill();ctx.fillStyle='#e9c46a';ctx.fillRect(-4,-2,.8,4);ctx.fillRect(5,-2,.8,4);ctx.restore();ctx.globalAlpha=1;}
+    for(const o of m.obs){if(o.k==='sheep')sheepKid(o.x,FY+4,m.t+o.ph,o.sp);else if(o.k==='dog')biscuit(o.x,FY+6,m.t);}
+    ctx.restore();
+    if(m.woof>0)txt('Woof!',70,FY-30,10,'#ffe9a8','center',{w:'800',stroke:'#1b1420',sw:3});
+    // balance meter
+    ctx.fillStyle='rgba(10,8,14,.7)';rr(190,54,100,8,4);ctx.fill();ctx.fillStyle='rgba(125,255,176,.5)';rr(225,55,30,6,3);ctx.fill();ctx.fillStyle=Math.abs(m.th)>.6?'#ff8a7a':'#fff';circ(240+clamp(m.th,-1,1)*46,58,3.4);ctx.fill();
+    if(m.brace>0)txt('STEADY',240,70,7,'#7dffb0','center',{w:'800'});
+    if(m.msgT>0&&m.msg){ctx.globalAlpha=clamp(m.msgT*2,0,1);txt(m.msg,240,88,11,'#fff','center',{w:'800',stroke:'#1b1420',sw:4});ctx.globalAlpha=1;}
+    // progress
+    ctx.fillStyle='rgba(10,8,14,.6)';rr(150,26.5,180,0,0);
+    drawFx();
+    hud('THE PAGEANT','Books: '+m.n+' of 7   '+Math.round(m.d/D*100)+'% of the way',Math.round(m.score)+' pts');
+  };
+  return m;};
+
+// ----- Whack-a-Loophole -----
+MG.whack=function(level){
+  const HX=[178,278,378],HY=[128,200],BAD=['TECHNICALLY...','NOBODY SAW','JUST THIS ONCE','MY COUSIN SAID','FINE PRINT','WHO WILL KNOW','IT SAYS "MAY"'],GOOD=['JUST CAUSE','DISPENSATION','VALID FORM'];
+  const m={name:'WHACK-A-LOOPHOLE',hint:(coarse?'Tap a loophole to gavel it.':'Arrow keys move the gavel. Shift or Space brings it down.')+' Leave the green ones alone: those are perfectly valid.',pad:null,noBtn:true,actLabel:'WHACK',
+    score:0,over:false,t:0,time:30,cur:0,holes:[],next:.6,sw:0,px:0,py:0,streak:0,joy:0,oops:0};
+  for(let r=0;r<2;r++)for(let c=0;c<3;c++)m.holes.push({x:HX[c],y:HY[r],k:null,t:0,dur:0,label:'',dead:0});
+  m.update=dt=>{m.t+=dt;m.time-=dt;m.sw=Math.max(0,m.sw-dt*5);m.joy-=dt;m.oops-=dt;
+    const ax=Math.sign(Math.round(inp.ax)),ay=Math.sign(Math.round(inp.ay));
+    if(ax&&ax!==m.px){const c=clamp(m.cur%3+ax,0,2);m.cur=Math.floor(m.cur/3)*3+c;}if(ay&&ay!==m.py){const r=clamp(Math.floor(m.cur/3)+ay,0,1);m.cur=r*3+m.cur%3;}m.px=ax;m.py=ay;
+    m.next-=dt;if(m.next<=0&&m.time>1){const free=m.holes.filter(h=>!h.k);if(free.length){const h=pick(free);h.k=Math.random()<.22?'good':'bad';h.label=pick(h.k==='good'?GOOD:BAD);h.t=0;h.dur=Math.max(1.1,1.9-level*.2);h.dead=0;}m.next=Math.max(.35,rand(.55,.95)-level*.08);}
+    for(const h of m.holes){if(!h.k)continue;h.t+=dt;if(h.dead){h.dead+=dt;if(h.dead>.3)h.k=null;}else if(h.t>h.dur){if(h.k==='bad')m.streak=0;h.k=null;}}
+    if(inp.act){if(lastTap){let bi=0,bd=1e9;m.holes.forEach((h,i)=>{const d=Math.hypot(lastTap.x-h.x,lastTap.y-(h.y-12));if(d<bd){bd=d;bi=i;}});m.cur=bi;lastTap=null;}
+      m.sw=1;const h=m.holes[m.cur];
+      if(h.k&&!h.dead){if(h.k==='bad'){m.streak++;const pts=50+10*Math.min(m.streak-1,5);m.score+=pts;fxText('+'+pts,h.x,h.y-40,'#7dffb0',11);fxStars(h.x,h.y-18,7);sfx('bump');m.joy=.6;}else{m.streak=0;m.score-=50;fxText('That one was valid!  -50',h.x,h.y-40,'#ff8a7a',9);sfx('bad');m.oops=.8;}h.dead=.01;shake=1.5;}
+      else{fxPuff(h.x,h.y-6,5);sfx('puff');m.streak=0;}}
+    if(m.time<=0)m.over=true;
+  };
+  function critter(h){const up=h.dead?Math.max(0,1-h.dead/.3):Math.min(1,h.t/.15,(h.dur-h.t)/.15),y=h.y-2-up*24,good=h.k==='good';
+    ctx.save();ctx.beginPath();ctx.rect(h.x-30,h.y-70,60,70);ctx.clip();
+    ctx.fillStyle=good?'#cfeccf':'#d9cfe6';rr(h.x-13,y-14,26,40,8);ctx.fill();ctx.strokeStyle=good?'#2f8a4a':'#6a4f8a';ctx.lineWidth=1.4;rr(h.x-13,y-14,26,40,8);ctx.stroke();
+    ctx.fillStyle='#2a2220';if(h.dead){txt('x',h.x-5,y-3,7,'#2a2220','center',{w:'800'});txt('x',h.x+5,y-3,7,'#2a2220','center',{w:'800'});}else{circ(h.x-5,y-3,1.7);ctx.fill();circ(h.x+5,y-3,1.7);ctx.fill();}
+    ctx.strokeStyle='#2a2220';ctx.lineWidth=1.2;ctx.beginPath();if(good){ctx.arc(h.x,y+3,4,.2,Math.PI-.2);}else{ctx.moveTo(h.x-8,y-8);ctx.lineTo(h.x-2,y-6);ctx.moveTo(h.x+8,y-8);ctx.lineTo(h.x+2,y-6);ctx.moveTo(h.x-4,y+5);ctx.quadraticCurveTo(h.x+1,y+3,h.x+5,y+6);}ctx.stroke();
+    if(good){ctx.fillStyle='#e9c46a';circ(h.x+8,y+12,3.4);ctx.fill();}
+    ctx.restore();
+    if(!h.dead&&up>.6){const w=h.label.length*4+10;ctx.fillStyle=good?'#2f8a4a':'#3a2f4a';rr(h.x-w/2,y-29,w,11,5);ctx.fill();txt(h.label,h.x,y-23,6,'#fff','center',{w:'800'});}}
+  m.draw=()=>{ctx.drawImage(BG.study,0,0);
+    person(64,236,STACHE,{s:1.5,t:m.t,pose:m.joy>0?'cheer':'idle',face:m.joy>0?'happy':m.oops>0?'shock':'smile'});
+    ctx.fillStyle='#4a3626';rr(118,84,320,150,8);ctx.fill();ctx.fillStyle='#6b4a2c';rr(122,88,312,142,6);ctx.fill();ctx.fillStyle='rgba(255,255,255,.06)';ctx.fillRect(122,88,312,3);
+    for(const h of m.holes){ctx.fillStyle='#1b1420';ell(h.x,h.y,26,8);ctx.fill();}
+    for(const h of m.holes){if(h.k)critter(h);ctx.fillStyle='#6b4a2c';ctx.beginPath();ctx.ellipse(h.x,h.y+1,27,8,0,0,Math.PI);ctx.fill();ctx.fillStyle='#1b1420';ctx.beginPath();ctx.ellipse(h.x,h.y,26,5,0,0,Math.PI);ctx.fill();}
+    const c=m.holes[m.cur];if(!touchSeen||m.sw>0){if(!touchSeen){ctx.strokeStyle='#ffe27a';ctx.lineWidth=1.5;ctx.setLineDash([4,3]);ell(c.x,c.y,30,11);ctx.stroke();ctx.setLineDash([]);}
+      ctx.save();ctx.translate(c.x+26,c.y-22);ctx.rotate(-.9+m.sw*-.9+(m.sw>0?1.6*(1-m.sw):0)*-1);ctx.rotate(m.sw>0?-1.4*m.sw:0);ctx.fillStyle='#8a633c';ctx.fillRect(-2,-4,4,30);ctx.fillStyle='#5a3a1e';rr(-12,-12,24,12,3);ctx.fill();ctx.fillStyle='#e9c46a';ctx.fillRect(-12,-8,24,1.4);ctx.restore();}
+    drawFx();
+    hud('WHACK-A-LOOPHOLE','Time: '+Math.max(0,Math.ceil(m.time)),Math.round(m.score)+' pts');
+  };
+  return m;};
+
+// ----- Rubber Stamp Rush -----
+MG.stamp=function(level){
+  const SX=250,BY=176,TOTAL=18,JUNK=[['GROCERIES','#fff3a8'],['BINGO CARD','#ffd9d9'],['PIZZA MENU','#ffe0b8'],['DOODLE','#e2f0ff']];
+  const m={name:'RUBBER STAMP RUSH',hint:'Petitions ride the belt past Fr. Helmet. '+(coarse?'Press STAMP':'Press Shift or Space')+' when a petition is under the stamp. Do not approve the grocery list.',pad:null,actLabel:'STAMP',
+    score:0,over:false,t:0,papers:[],sent:0,next:.5,down:0,streak:0,done:0,face:0,oops:0};
+  m.update=dt=>{m.t+=dt;m.face-=dt;m.oops-=dt;const v=78+level*14+m.sent*1.2;
+    m.next-=dt;if(m.next<=0&&m.sent<TOTAL){m.sent++;const good=Math.random()<.68,j=pick(JUNK);m.papers.push({x:-30,good,st:0,label:good?'PETITION':j[0],col:good?'#f6f1e2':j[1],seen:false});m.next=rand(.95,1.5)*78/v+.25;}
+    for(const p of m.papers){p.x+=v*dt;if(!p.seen&&p.x>SX+34){p.seen=true;if(p.good&&!p.st){m.streak=0;fxText('Missed one',SX+40,BY-50,'#ffe9a8',8);}}}
+    const before=m.papers.length;m.papers=m.papers.filter(p=>p.x<W+40);m.done+=before-m.papers.length;
+    if(m.down>0){m.down+=dt*9;if(m.down>=2)m.down=0;}
+    if(inp.act&&m.down===0){m.down=.01;let hit=null,bd=24;for(const p of m.papers){const d=Math.abs(p.x-SX);if(d<bd&&!p.st){bd=d;hit=p;}}
+      if(hit){hit.st=1;hit.off=hit.x-SX;if(hit.good){m.streak++;const pts=(bd<7?120:80)+10*Math.min(m.streak-1,5);m.score+=pts;fxText((bd<7?'Dead centre  +':'+')+pts,SX,BY-56,'#7dffb0',10);sfx('bump');m.face=.6;}else{m.streak=0;m.score-=50;fxText('You approved the '+hit.label.toLowerCase()+'!  -50',SX,BY-56,'#ff8a7a',9);sfx('bad');m.oops=.9;}shake=1.5;}
+      else{m.streak=0;sfx('puff');fxPuff(SX,BY-8,5,'#7a3fa0');}}
+    if(m.sent>=TOTAL&&!m.papers.length)m.over=true;
+  };
+  m.draw=()=>{ctx.drawImage(BG.study,0,0);
+    person(SX+86,BY+2,BEARDED,{s:1.5,t:m.t,pose:'idle',face:m.face>0?'smile':'flat'});
+    // belt
+    ctx.fillStyle='#2a2630';rr(-10,BY-6,W+20,26,4);ctx.fill();ctx.fillStyle='#3a3642';for(let x=-((m.t*90)%24);x<W;x+=24)ctx.fillRect(x,BY-6,3,26);ctx.fillStyle='#55505e';ctx.fillRect(0,BY-8,W,3);ctx.fillRect(0,BY+19,W,3);
+    ctx.fillStyle='#4a3626';ctx.fillRect(0,BY+22,W,H-BY-22);ctx.fillStyle='#6b4a2c';ctx.fillRect(0,BY+22,W,4);
+    for(const p of m.papers){ctx.save();ctx.translate(p.x,BY+6);ctx.fillStyle='rgba(0,0,0,.25)';rr(-21,-11,44,24,2);ctx.fill();ctx.fillStyle=p.col;rr(-22,-13,44,24,2);ctx.fill();
+      if(p.good){ctx.fillStyle='#8a1f2b';ctx.fillRect(-19,-10,38,4);ctx.fillStyle='#9a9488';for(let i=0;i<3;i++)ctx.fillRect(-19,-3+i*4,i===2?20:38,1.2);ctx.strokeStyle='#1f4d7a';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(4,7);ctx.quadraticCurveTo(8,3,11,7);ctx.quadraticCurveTo(14,10,18,5);ctx.stroke();}
+      else{txt(p.label,0,-7,4.6,'#5a4a3a','center',{w:'800'});ctx.fillStyle='#b9a98a';if(p.label==='BINGO CARD'){for(let i=0;i<4;i++)for(let k=0;k<3;k++)ctx.fillRect(-14+i*8,-3+k*4,6,3);}else if(p.label==='DOODLE'){ctx.strokeStyle='#5a7ab0';ctx.lineWidth=1;ctx.beginPath();ctx.arc(0,3,5,0,5);ctx.stroke();}else for(let i=0;i<3;i++)ctx.fillRect(-16,-2+i*4,rand(18,19)+i*4,1.2);}
+      if(p.st){ctx.save();ctx.translate(-(p.off||0),0);ctx.rotate(-.18);ctx.strokeStyle=p.good?'#2f8a4a':'#c0392b';ctx.lineWidth=1.2;rr(-15,-6,30,11,2);ctx.stroke();txt('GRANTED',0,0,5,p.good?'#2f8a4a':'#c0392b','center',{w:'800'});ctx.restore();}
+      ctx.restore();}
+    // the stamp
+    const k=m.down<=0?0:m.down<1?m.down:2-m.down,sy=BY-52+k*44;ctx.fillStyle='#55505e';ctx.fillRect(SX-3,22,6,sy-22);ctx.fillStyle='#8a1f2b';rr(SX-9,sy-14,18,14,3);ctx.fill();ctx.fillStyle='#5a3a1e';rr(SX-15,sy,30,7,2);ctx.fill();ctx.fillStyle='#7a3fa0';ctx.fillRect(SX-15,sy+6,30,2);
+    ctx.strokeStyle='rgba(255,226,122,.5)';ctx.lineWidth=1;ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(SX-24,BY-10);ctx.lineTo(SX-24,BY+22);ctx.moveTo(SX+24,BY-10);ctx.lineTo(SX+24,BY+22);ctx.stroke();ctx.setLineDash([]);
+    drawFx();
+    hud('RUBBER STAMP RUSH','Papers: '+Math.min(TOTAL,m.done+m.papers.length)+' of '+TOTAL,Math.round(m.score)+' pts');
+  };
+  return m;};
+
+// ----- Canon Fodder -----
+MG.cannon=function(level){
+  const CX=142,CY=206,GR=300,V=330;
+  const m={name:'CANON FODDER',hint:(coarse?'Slide the bar to aim and press FIRE.':'Up and Down arrows aim. Shift or Space fires.')+' Pop the doubts with a well-aimed canon. When in doubt, the law does not bind (c. 14), so remove the doubt.',pad:'bar',actLabel:'FIRE',
+    score:0,over:false,t:0,a:.7,shots:14,fl:[],tg:[],streak:0,endT:0,kick:0,joy:0};
+  const spawn=()=>({x:rand(260,440),y:rand(60,150),ph:rand(0,6),sp:rand(.7,1.3)*(1+level*.2),r:13,pop:0,col:pick(['#8a6fd0','#d06f9a','#6f9ad0'])});
+  for(let i=0;i<4;i++)m.tg.push(spawn());
+  m.update=dt=>{m.t+=dt;m.kick=Math.max(0,m.kick-dt*5);m.joy-=dt;
+    m.a=clamp(m.a-inp.ay*1.1*dt,.15,1.35);
+    if(inp.act&&m.shots>0){m.shots--;m.fl.push({x:CX+Math.cos(m.a)*26,y:CY-Math.sin(m.a)*26,vx:Math.cos(m.a)*V,vy:-Math.sin(m.a)*V,rot:0});m.kick=1;sfx('thud');fxPuff(CX+Math.cos(m.a)*30,CY-Math.sin(m.a)*30,6);}
+    for(const g of m.tg){if(g.pop){g.pop+=dt;continue;}g.yy=g.y+Math.sin(m.t*g.sp+g.ph)*22;g.xx=g.x+Math.cos(m.t*g.sp*.6+g.ph)*14;}
+    m.tg=m.tg.map(g=>g.pop>.35?spawn():g);
+    for(const f of m.fl){f.vy+=GR*dt;f.x+=f.vx*dt;f.y+=f.vy*dt;f.rot+=dt*8;
+      for(const g of m.tg){if(g.pop||g.xx==null)continue;if(Math.hypot(f.x-g.xx,f.y-g.yy)<g.r+5){g.pop=.01;m.streak++;const pts=100+25*Math.min(m.streak-1,4);m.score+=pts;fxText('+'+pts,g.xx,g.yy-18,'#7dffb0',12);fxStars(g.xx,g.yy,9);sfx('ding');m.joy=.7;f.dead=true;break;}}
+      if(!f.dead&&(f.y>226||f.x>W+20)){f.dead=true;m.streak=0;if(f.y>226){fxPuff(f.x,226,5);sfx('puff');}}}
+    m.fl=m.fl.filter(f=>!f.dead);
+    if(m.shots===0&&!m.fl.length){m.endT+=dt;if(m.endT>.8)m.over=true;}
+  };
+  m.draw=()=>{ctx.drawImage(BG.fair2,0,0);
+    person(104,232,CRANE,{s:1.15,t:m.t,pose:m.joy>0?'cheer':'idle',face:m.joy>0?'happy':'grin'});
+    // aim dots
+    ctx.fillStyle='rgba(255,255,255,.75)';for(let i=1;i<=7;i++){const tt=i*.06;circ(CX+Math.cos(m.a)*(26+V*tt),CY-Math.sin(m.a)*(26+V*tt)+GR*tt*tt/2,1.2);ctx.fill();}
+    for(const g of m.tg){if(g.xx==null)continue;if(g.pop){ctx.globalAlpha=1-g.pop/.35;ctx.strokeStyle=g.col;ctx.lineWidth=2;circ(g.xx,g.yy,g.r+g.pop*40);ctx.stroke();ctx.globalAlpha=1;continue;}
+      ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(g.xx,g.yy+g.r);ctx.quadraticCurveTo(g.xx+4,g.yy+g.r+10,g.xx-2,g.yy+g.r+18);ctx.stroke();ctx.fillStyle=g.col;ell(g.xx,g.yy,g.r,g.r+2);ctx.fill();ctx.fillStyle='rgba(255,255,255,.35)';ell(g.xx-4,g.yy-5,3,4.5);ctx.fill();txt('?',g.xx,g.yy+.5,14,'#fff','center',{w:'800'});}
+    for(const f of m.fl)scroll(f.x,f.y,f.rot,1.2);
+    // cannon
+    ctx.save();ctx.translate(CX,CY);ctx.rotate(-m.a);ctx.fillStyle='#2c2c33';rr(-10-m.kick*4,-8,40,16,6);ctx.fill();ctx.fillStyle='#e9c46a';ctx.fillRect(24-m.kick*4,-8,3,16);ctx.fillRect(2-m.kick*4,-8,2,16);ctx.restore();
+    ctx.fillStyle='#6b4a2c';circ(CX,CY+8,12);ctx.fill();ctx.fillStyle='#8a633c';circ(CX,CY+8,8);ctx.fill();ctx.strokeStyle='#4a3626';ctx.lineWidth=1.4;for(let i=0;i<4;i++){ctx.beginPath();ctx.moveTo(CX,CY+8);ctx.lineTo(CX+Math.cos(i*.785)*11,CY+8+Math.sin(i*.785)*11);ctx.moveTo(CX,CY+8);ctx.lineTo(CX-Math.cos(i*.785)*11,CY+8-Math.sin(i*.785)*11);ctx.stroke();}
+    drawFx();
+    hud('CANON FODDER','Canons: '+m.shots,Math.round(m.score)+' pts');
+  };
+  return m;};
+
+const WALT={name:'WALT',skin:'#e2a67e',skinS:'#c98c66',hair:'#8d8d92',hairH:'#b0b0b6',style:'cap',cap:'#2f6f3e',shirt:'#3f6ea8',shirtS:'#30588a',top:'tee',pants:'#3b4763',shoe:'#3a2a20',stubble:true,bw:17};
+
+function mgUpdate(dt){if(!M)return;M.pt+=dt;if(M.phase==='play'){M.update(dt);if(M.over){M.phase='result';M.pt=0;sfx(M.score>0?'ta':'bad');}}updFx(dt);}
+function mgDraw(){M.draw();
+  if(M.phase==='intro'){ctx.fillStyle='rgba(8,6,12,.55)';ctx.fillRect(0,0,W,H);panel(90,52,300,166,'#e9c46a');txt(M.practice?'PRACTICE':'MINI-GAME',240,70,10,'#e9c46a','center',{w:'800'});txt(M.name,240,98,M.name.length>16?22:28,'#fff','center',{f:HEAVY,w:'400',stroke:'#2a1a10',sw:5});
+    wrap(M.hint,268,10).forEach((l,i)=>txt(l,240,126+i*13,10,'#d8d2c6'));const bk=LS.get('craniac_best_'+M.key,0);if(bk)txt('Your best: '+bk,240,180,9,'#ffe9a8','center',{w:'800'});
+    btn(116,192,150,22,'PLAY',()=>{if(M.pt>.3){if(M.begin)M.begin();M.phase='play';actEdge=false;sfx('blip');}},{size:11,line:'#ffe27a'});btn(274,192,90,22,'SKIP',()=>{if(M.pt>.3){M.score=0;sfx('blip');endMG();}},{size:10});}
+  else if(M.phase==='result'){ctx.fillStyle='rgba(8,6,12,.55)';ctx.fillRect(0,0,W,H);panel(110,70,260,130,'#e9c46a');txt(M.name,240,90,11,'#e9c46a','center',{w:'800'});txt(Math.max(0,Math.round(M.score))+'',240,128,40,'#fff','center',{f:HEAVY,w:'400',stroke:'#2a1a10',sw:6});txt(M.practice?'practice points':'bonus points added to your score',240,158,10,'#d8d2c6');
+    if(M.pt>.8&&Math.floor(gt*2.5)%2===0)txt(touchSeen?'TAP TO CONTINUE':'SPACE TO CONTINUE',240,184,10,'#e9c46a','center',{w:'800'});
+    hits.push({x:0,y:0,w:W,h:H,fn:()=>{if(M.pt>.8)endMG();}});}
+  else if(paused){ctx.fillStyle='rgba(8,6,12,.6)';ctx.fillRect(0,0,W,H);txt('PAUSED',240,124,30,'#fff','center',{f:HEAVY,w:'400',stroke:'#2a1a10',sw:6});txt(touchSeen?'Tap to carry on':'Press Space to carry on',240,154,11,'#e9c46a','center',{w:'800'});}
+  drawTouch();
+}
+
+// =========================================================
+// MAIN LOOP AND INPUT
+// =========================================================
+let last=performance.now();
+function update(dt){gt+=dt;shake=Math.max(0,shake-dt*14);
+  if(state==='gag'){gagUpdate(dt);updParts(dt);if(gagT>13.5){state='menu';gt=0;}}
+  else if(state==='quiz'){qT+=dt;revT+=dt;updFx(dt);}
+  else if(state==='mg'){readInput();if(!paused)mgUpdate(dt);}
+  else updFx(dt);
+}
+function render(){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#07060a';ctx.fillRect(0,0,cv.width,cv.height);
+  const sx=shake?rand(-shake,shake):0,sy=shake?rand(-shake,shake):0;
+  ctx.setTransform(S,0,0,S,OX+sx*S,OY+sy*S);ctx.save();ctx.beginPath();ctx.rect(0,0,W,H);ctx.clip();ctx.imageSmoothingEnabled=false;
+  hits=[];
+  if(state==='gag')drawGag();else if(state==='menu')drawMenu();else if(state==='quiz')drawQuiz();else if(state==='mg')mgDraw();else if(state==='final')drawFinal();
+  if(state!=='gag')drawMute();if(homeOK())drawHome();
+  ctx.restore();
+  if(sel>=hits.length)sel=0;
+  if(innerHeight>innerWidth*1.1){ctx.setTransform(S,0,0,S,OX,OY);ctx.fillStyle='rgba(10,8,14,.85)';rr(120,-30,240,22,11);ctx.fill();txt('Turn your phone sideways for a bigger view',240,-19,10,'#fff');}
+}
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(!document.hidden){update(dt);render();}requestAnimationFrame(frame);}
+function setMuted(v){muted=v;LS.set('craniac_mute',muted);applyMute();}
+function tapAt(x,y){audioOn();
+  if(state!=='gag'&&Math.hypot(x-(W-14),y-11)<11){setMuted(!muted);return true;}
+  if(homeOK()&&Math.hypot(x-(W-36),y-11)<11){goHome();return true;}
+  if(paused){paused=false;return true;}
+  if(state==='gag'){state='menu';gt=0;parts=[];sfx('blip');return true;}
+  for(let i=hits.length-1;i>=0;i--){const h=hits[i];if(x>=h.x&&x<=h.x+h.w&&y>=h.y&&y<=h.y+h.h){sel=i;h.fn();return true;}}
+  return false;}
+const toL=e=>({x:(e.clientX*DPR-OX)/S,y:(e.clientY*DPR-OY)/S});
+cv.addEventListener('pointerdown',e=>{e.preventDefault();if(e.pointerType==='touch')touchSeen=true;kbd=false;const p=toL(e);
+  if(state==='mg'&&M&&M.phase==='play'&&!paused){audioOn();if(Math.hypot(p.x-(W-14),p.y-11)<11){setMuted(!muted);return;}if(Math.hypot(p.x-(W-36),p.y-11)<11){goHome();return;}
+    let role='act';
+    if(touchSeen){if(M.brake&&Math.hypot(p.x-BTN_B.x,p.y-BTN_B.y)<BTN_B.r+8)role='brake';else if(M.pad==='bar'&&p.x>W*.72)role='bar';else if(M.pad==='pad'&&p.x>W*.62)role='pad';}
+    if(role==='act'){actEdge=true;lastTap={x:p.x,y:p.y};}ptrs.set(e.pointerId,{role,x:p.x,y:p.y});try{cv.setPointerCapture(e.pointerId);}catch(_){}return;}
+  tapAt(p.x,p.y);});
+cv.addEventListener('pointermove',e=>{const q=ptrs.get(e.pointerId);if(q){const p=toL(e);q.x=p.x;q.y=p.y;}});
+const pUp=e=>{ptrs.delete(e.pointerId);};cv.addEventListener('pointerup',pUp);cv.addEventListener('pointercancel',pUp);
+addEventListener('keydown',e=>{if(e.key==='Alt')return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','Enter'].includes(e.key))e.preventDefault();
+  if(e.repeat){keys[e.key]=true;return;}keys[e.key]=true;audioOn();
+  if(e.key==='m'||e.key==='M'){setMuted(!muted);return;}
+  if((e.key==='Escape'||e.key==='h'||e.key==='H'||e.key==='Home')&&homeOK()){goHome();return;}
+  const go=e.key===' '||e.key==='Enter'||e.key==='Shift';
+  if(paused){if(go)paused=false;return;}
+  if(state==='gag'){if(go||e.key==='Escape'){state='menu';gt=0;parts=[];}return;}
+  if(state==='mg'&&M&&M.phase==='play'){if(e.key===' '||e.key==='Shift'){actEdge=true;lastTap=null;}if(e.key==='p'||e.key==='P')paused=true;return;}
+  kbd=true;
+  if(state==='quiz'&&G&&G.pick==null){const q=Q[G.cur],k=e.key.toLowerCase();if(q[3]===0){const i='ynd'.indexOf(k);if(i>=0&&k.length===1){answer(i);return;}}const n=parseInt(e.key,10);if(n>=1&&n<=(q[3]===0?3:4)){answer(n-1);return;}}
+  if(e.key==='ArrowDown'||e.key==='ArrowRight'){sel=(sel+1)%Math.max(1,hits.length);sfx('blip');}
+  else if(e.key==='ArrowUp'||e.key==='ArrowLeft'){sel=(sel-1+Math.max(1,hits.length))%Math.max(1,hits.length);sfx('blip');}
+  else if(go){const h=hits[sel]||hits[0];if(h)h.fn();}
+});
+addEventListener('keyup',e=>{keys[e.key]=false;});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(state==='mg'&&M&&M.phase==='play')paused=true;save();if(AC)AC.suspend();}else{last=performance.now();if(AC)AC.resume();}});
+resetGag();
+if(G&&typeof G==='object'&&G.round>=0){}else G=null;
+requestAnimationFrame(frame);
+
+</script>
+</body>
+</html>

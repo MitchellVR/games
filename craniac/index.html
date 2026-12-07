@@ -358,6 +358,17 @@ Object.assign(SFX,{
   yay(){const k=Math.pow(2,Math.min(yayN,6)/12);tone(150,.1,'sine',.1,0,-40);tone(784*k,.14,'triangle',.1,.02);tone(1047*k,.16,'triangle',.1,.1);tone(1568*k,.3,'sine',.07,.18);}
 });
 function audioOn(){audioInit();applyMute();}
+// menu music: Quiz Show Marimba (Mitchell's pick, M2), and the fanfare for wins
+let musG=null,musT=0;const mhz=n=>440*Math.pow(2,(n-69)/12);
+function mnote(d,f,t,dur,type,vol,lp){const o=AC.createOscillator(),v=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);v.gain.setValueAtTime(.0001,t);v.gain.linearRampToValueAtTime(vol,t+.008);v.gain.exponentialRampToValueAtTime(.0005,t+dur);let out=o;if(lp){const fl=AC.createBiquadFilter();fl.type='lowpass';fl.frequency.value=lp;o.connect(fl);out=fl;}out.connect(v);v.connect(d);o.start(t);o.stop(t+dur+.05);}
+function mhat(d,t){if(!noiseBuf)return;const s=AC.createBufferSource();s.buffer=noiseBuf;const f=AC.createBiquadFilter();f.type='highpass';f.frequency.value=6000;const v=AC.createGain();v.gain.setValueAtTime(.025,t);v.gain.exponentialRampToValueAtTime(.0005,t+.04);s.connect(f);f.connect(v);v.connect(d);s.start(t,Math.random()*.5);s.stop(t+.09);}
+function musLoop(d,t0){const b=60/132/2,ch=[[48,52,55,60],[45,48,52,57],[41,45,48,53],[43,47,50,55]],pat=[0,2,1,3,2,1,3,2];
+  ch.forEach((c,i)=>{pat.forEach((p,k)=>{const t=t0+(i*8+k)*b,f=mhz(c[p]+12);mnote(d,f,t,.35,'sine',.13);mnote(d,f*4,t,.08,'sine',.04);if(k%2===1)mhat(d,t);});mnote(d,mhz(c[0]-12),t0+i*8*b,b*3,'triangle',.14);mnote(d,mhz(c[0]-12),t0+(i*8+5)*b,b*2,'triangle',.11);});return 32*b;}
+function musicTick(){if(!AC||AC.state!=='running')return;const want=(state==='menu'||state==='arcade')&&!muted&&!document.hidden;
+  if(want){if(!musG){if(!noiseBuf)noise(.01,0);musG=AC.createGain();musG.gain.setValueAtTime(.0001,AC.currentTime);musG.gain.linearRampToValueAtTime(.42,AC.currentTime+.6);musG.connect(master);musT=AC.currentTime+.1;}
+    if(musT<AC.currentTime)musT=AC.currentTime+.05;while(musT<AC.currentTime+1.2)musT+=musLoop(musG,musT);}
+  else if(musG){const o=musG;musG=null;o.gain.cancelScheduledValues(AC.currentTime);o.gain.setTargetAtTime(0,AC.currentTime,.08);setTimeout(()=>{try{o.disconnect();}catch(e){}},600);}}
+SFX.ta=function(){if(!AC)return;const t=AC.currentTime+.02;[[67,.12,0],[67,.12,.13],[67,.12,.26],[72,.5,.39]].forEach(x=>[0,4,7].forEach(k=>mnote(master,mhz(x[0]+k),t+x[2],x[1]+.1,'sawtooth',.06,2200)));};
 // iPhones only start sound from a finished tap, and the ring/silent switch mutes web audio unless the page asks for playback
 let silentEl=null,unlocked=false;const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 function unlockAudio(){audioOn();try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch(e){}
@@ -1054,7 +1065,7 @@ function render(){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#07060a';ctx.fill
   if(sel>=hits.length)sel=0;
   if(innerHeight>innerWidth*1.1){ctx.setTransform(S,0,0,S,OX,OY);ctx.fillStyle='rgba(10,8,14,.85)';rr(120,-30,240,22,11);ctx.fill();txt('Turn your phone sideways for a bigger view',240,-19,10,'#fff');}
 }
-function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(!document.hidden){update(dt);render();}requestAnimationFrame(frame);}
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(!document.hidden){update(dt);render();}musicTick();requestAnimationFrame(frame);}
 function setMuted(v){muted=v;LS.set('craniac_mute',muted);applyMute();}
 function tapAt(x,y){audioOn();
   if(state!=='gag'&&Math.hypot(x-(W-14),y-11)<11){setMuted(!muted);return true;}

@@ -523,6 +523,8 @@ function drawQuiz(){const ST=SETS[SET];ctx.drawImage(BG[ST.bg],0,0);const q=Q[G.
     person(62,214,ST.host,{s:2,t:gt,pose:picked?(ok?'cheer':'panic'):L>3?'sad':'idle',face:picked?(ok?'happy':'shock'):['smile','flat','sad','shock','panic'][L],hat:'zucchetto',sweat:L});
     if(L>0&&!picked)txt(['','Is it warm in here?','A bit warm in here.','Somebody open a window!','Call the canon lawyer!'][L],62,224,7,'#ffd9ee','center',{w:'800',stroke:'#1b1420',sw:3});}
   else person(62,214,ST.host,{s:ST.host===LAWYER?1.75:2,t:gt,pose:picked?(ok?'cheer':'idle'):'book',face:picked?(ok?'happy':'flat'):'smile',hat:ST.host===LAWYER?LH():undefined});
+  if(picked&&/Fr\. Crane/.test(q[2])){const k=Math.min(1,revT/.8),cx=-30+k*130,cy=258,s=1.6;person(cx,cy,CRANE,{s,t:gt,pose:k<1?'walk':'sad',face:'sad'});
+    if(k>=1){ctx.fillStyle='rgba(120,190,255,.95)';for(const sd of[-1,1]){const d=((gt*.9+(sd>0?.5:0))%1);ctx.globalAlpha=1-d*.7;ell(cx+sd*5.6*s,cy-(41.5-d*9)*s,1.1,1.7+d*.6);ctx.fill();}ctx.globalAlpha=1;}}
   hud((SET?'SET '+(SET+1)+'  ·  ':'')+'ROUND '+(G.round+1)+' OF '+ROUNDS,'Question '+(G.qi+1)+' of '+PER,G.score+' pts');
   panel(128,32,340,76,ST.line);ctx.fillStyle=ST.pill;rr(138,24,104,16,8);ctx.fill();txt(ST.hostName,190,32.5,9,'#fff','center',{w:'800'});
   if(G.streak>1){ctx.fillStyle='#e9c46a';rr(392,24,66,16,8);ctx.fill();txt('STREAK '+G.streak,425,32.5,8,'#2a1a10','center',{w:'800'});}

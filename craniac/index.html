@@ -185,6 +185,7 @@ function person(x,y,sp,o={}){
   if(pose==='book'){aL=-.9;aR=.9;}
   if(pose==='strum'){aL=-.55+Math.sin(t*9)*.22;aR=1.3;}
   if(o.carry){aL=-1.25;aR=1.25;}
+  if(pose==='shrug'){const k=.5+.5*Math.sin(t*3.2);aL=.75+k*.5;aR=.75+k*.5;bob=-k*1.6;}
   const gBack=sp.guitar&&!o.noGuitar&&pose!=='strum';if(gBack){ctx.save();ctx.translate(0,-21);ctx.rotate(-.82);guitarShape();ctx.restore();}
   // body
   const sq=sp.square;
@@ -644,7 +645,7 @@ function vidTalent(t){
   else if(act===4){const k=clamp((u-1.6)/1.2,0,1);person(PX,PY,CRANE,{s:S,t,pose:u>1.2&&u<2.2?'reach':k>=1?'cheer':'idle',face:k>=1?'happy':'grin'});if(u>1.6&&k<1)biretta(PX+24+k*(416-PX-24),PY-80-Math.sin(k*Math.PI)*60+k*(250-70*1.3-PY+80+8),k*9,1.1);say=u<1.6?'Watch the judge.':k>=1?'Nailed it!':'';card='10';}
   else{const A=[[DUNKEE,96,'strum'],[REDHEAD,152,'cheer'],[STACHE,208,'cheer'],[LAWYER,268,'cheer'],[CRANE,326,'cheer']];A.forEach((a,i)=>person(a[1],PY-Math.abs(Math.sin(t*6+i))*4,a[0],{s:1.3,t:t+i,pose:a[2],face:'happy',hat:a[0]===LAWYER?LH():undefined}));if(Math.random()<.3)fxStars(rand(80,360),rand(60,150),2);card='10';}
   // the Bishop in the front row, the judge at his table
-  person(54,262,BISHOP,{s:1.35,t,pose:fin||u>4?'cheer':'idle',face:'happy',hat:'zucchetto'});
+  {const nx=act===3&&u>3.9;person(54,262,BISHOP,{s:1.35,t,pose:nx?'shrug':fin||u>4?'cheer':'idle',face:nx?'smirk':'happy',hat:'zucchetto'});}
   const jx=416,jy=250,hat=act>4||act===4&&u>2.8,show=fin?(t-26)>.8:u>3.9;
   person(jx,jy,BEARDED,{s:1.3,t,pose:show?'reach':'idle',face:fin&&show?'smirk':'flat',hat:hat?'biretta':undefined});
   ctx.fillStyle='#6b4a2c';rr(jx-44,jy-26,88,30,3);ctx.fill();ctx.fillStyle='#8a6a44';ctx.fillRect(jx-44,jy-26,88,4);txt('JUDGE',jx,jy-10,8,'#f1e2c2','center',{w:'800'});

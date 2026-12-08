@@ -727,8 +727,8 @@ function drawQuiz(){const ST=SETS[SET];ctx.drawImage(BG[ST.bg],0,0);const q=Q[G.
     const ans=q[3]===0?YND[q[4]]:q[3][q[4]];
     if(ok)txt('CORRECT   +'+G.last+(G.bish?'   five in a row!':''),140,128,12,'#7dffb0','left',{w:'800'});else{txt('NOT QUITE',140,128,12,'#ff8a7a','left',{w:'800'});}
     const al=wrap('Answer: '+ans,316,10);al.forEach((l,i)=>txt(l,140,144+i*12,10,'#ffe9a8','left',{w:'800'}));
-    const y0=146+al.length*12,wl=wrap(q[5],316,10);wl.forEach((l,i)=>txt(l,140,y0+6+i*12.5,10,'#f4efe6','left'));
-    const metro=ok&&/metropolitan/i.test((q[3]?q[3][q[4]]:'')+' '+q[5]);if(metro){const k=clamp(revT/.5,0,1),e=1-(1-k)*(1-k);person(500-64*e,238,ARCH,{s:1.2,t:gt,pose:'cheer',face:'happy',hat:'mitre'});if(k>=1){ctx.fillStyle='#b0277f';rr(272,214,130,16,8);ctx.fill();txt('THE ARCHBISHOP IS PLEASED',337,222.5,8,'#fff','center',{w:'800'});if(Math.random()<.15)fxStars(rand(410,460),rand(150,200),2);}}
+    const pop=ok&&(G.bish||/metropolitan/i.test((q[3]?q[3][q[4]]:'')+' '+q[5]));const y0=146+al.length*12,wl=wrap(q[5],pop?272:316,10);wl.forEach((l,i)=>txt(l,140,y0+6+i*12.5,10,'#f4efe6','left'));
+    const metro=ok&&(/metropolitan/i.test((q[3]?q[3][q[4]]:'')+' '+q[5])||(G.bish&&ST.seat));if(metro){const k=clamp(revT/.5,0,1),e=1-(1-k)*(1-k);person(500-64*e,238,ARCH,{s:1.2,t:gt,pose:'cheer',face:'happy',hat:'mitre'});if(k>=1){ctx.fillStyle='#b0277f';rr(272,214,130,16,8);ctx.fill();txt('THE ARCHBISHOP IS PLEASED',337,222.5,8,'#fff','center',{w:'800'});if(Math.random()<.15)fxStars(rand(410,460),rand(150,200),2);}}
     else if(ok&&G.bish){const k=clamp(revT/.5,0,1),e=1-(1-k)*(1-k);if(!ST.seat)person(500-64*e,238,BISHOP,{s:1.25,t:gt,pose:'cheer',face:'happy',hat:'zucchetto'});if(k>=1){ctx.fillStyle='#b0277f';rr(290,214,112,16,8);ctx.fill();txt('THE BISHOP IS PLEASED',346,222.5,8,'#fff','center',{w:'800'});if(Math.random()<.15)fxStars(rand(410,460),rand(150,200),2);}}
     hits.push({x:0,y:22,w:W,h:H-22,fn:cont});
     if(revT>.5&&Math.floor(gt*2.5)%2===0)txt(touchSeen?'TAP TO CONTINUE':'SPACE TO CONTINUE',298,250,10,'#e9c46a','center',{w:'800',stroke:'#1b1420',sw:3});

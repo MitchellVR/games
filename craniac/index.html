@@ -60,7 +60,7 @@ function wrap(s,maxW,size,f){ctx.font=`700 ${size}px ${f||FONT}`;const out=[];le
 
 // ---------- characters ----------
 function drawHead(sp,face,t,o={}){
-  if(sp.calm&&face!=='smirk'&&face!=='sleep'&&face!=='nervous')face=(face==='smile'||face==='grin'||face==='happy')?'smile':'flat';
+  if(sp.calm&&face!=='smirk'&&face!=='sleep'&&face!=='nervous'&&face!=='wink')face=(face==='smile'||face==='grin'||face==='happy')?'smile':'flat';
   const sq=sp.square;
   // back hair
   if(sp.style==='curly'){ctx.fillStyle=sp.hair;for(const [a,r] of [[-2.6,5.5],[-0.55,5.5],[-2.9,4.6],[-0.25,4.6]]){circ(Math.cos(a)*12.5,Math.sin(a)*12.5+1,r);ctx.fill();}}
@@ -86,6 +86,7 @@ function drawHead(sp,face,t,o={}){
   if(face==='dizzy'){ctx.strokeStyle='#2a2220';ctx.lineWidth=1.2;for(const ex of[-5,5]){ctx.beginPath();ctx.moveTo(ex-2,ey-2);ctx.lineTo(ex+2,ey+2);ctx.moveTo(ex+2,ey-2);ctx.lineTo(ex-2,ey+2);ctx.stroke();}}
   else if(face==='sleep'){ctx.strokeStyle='#2a2220';ctx.lineWidth=1.3;ctx.lineCap='round';for(const ex of[-5,5]){ctx.beginPath();ctx.arc(ex,ey-1,2.1,Math.PI*.12,Math.PI*.88);ctx.stroke();}}
   else if(blink||face==='happy'){ctx.strokeStyle='#2a2220';ctx.lineWidth=1.3;ctx.lineCap='round';for(const ex of[-5,5]){ctx.beginPath();if(face==='happy')ctx.arc(ex,ey+1,2,Math.PI*1.1,Math.PI*1.9);else{ctx.moveTo(ex-1.8,ey);ctx.lineTo(ex+1.8,ey);}ctx.stroke();}}
+  else if(face==='wink'){ctx.fillStyle='#2a2220';ell(-5,ey,1.6,2.4);ctx.fill();ctx.fillStyle='#fff';circ(-4.4,ey-.9,.6);ctx.fill();ctx.strokeStyle='#2a2220';ctx.lineWidth=1.3;ctx.lineCap='round';ctx.beginPath();ctx.arc(5,ey+1,2,Math.PI*1.1,Math.PI*1.9);ctx.stroke();}
   else{const big=face==='shock'||face==='panic';for(const ex of[-5,5]){ctx.fillStyle='#2a2220';ell(ex,ey,big?2:1.6,big?2.8:2.4);ctx.fill();ctx.fillStyle='#fff';circ(ex+.6,ey-.9,.6);ctx.fill();}}
   // brows
   ctx.strokeStyle=sp.style==='bald'?'#333':sp.hair;ctx.lineWidth=1.4;ctx.lineCap='round';
@@ -706,11 +707,11 @@ function drawVideo(){if(vidDream)gt=vidDream.at;const len=VIDS[VID].draw(gt);dra
 // ---------- quiz ----------
 function drawQuiz(){const ST=SETS[SET];ctx.drawImage(BG[ST.bg],0,0);const q=Q[G.cur],picked=G.pick!=null,ok=picked&&G.pick===q[4];
   if(ST.seat){const wr=G.asked-G.right,L=wr<1?0:wr<3?1:wr<5?2:wr<8?3:4;
-    const lim=picked&&BLIM.has(q[0])&&!(ok&&G.bish);person(62,214,ST.host,{s:2,t:gt,pose:picked?(lim?(ok?'idle':'sad'):ok?'cheer':'panic'):L>3?'sad':'idle',face:picked?(lim?(Math.floor(gt/1.6)%2?'sad':'flat'):ok?'happy':'shock'):['smile','flat','nervous','nervous','shock'][L],hat:'zucchetto',sweat:L,tilt:lim?.09:0});
+    const lim=picked&&BLIM.has(q[0])&&!(ok&&G.bish);const v=q[0]%4,wk=(gt%4.6)>4.1,calm=v===0?'flat':wk&&v!==2?'wink':'smile';person(62,214,ST.host,{s:2,t:gt,pose:picked?(lim?'idle':ok?'cheer':'panic'):'idle',face:picked?(lim?((gt%3.4)>2.9?'wink':'smile'):ok?'happy':'shock'):L<3?calm:L<4?(v===1?'nervous':calm):(v%2?'nervous':'flat'),hat:'zucchetto',sweat:picked&&lim?1:L<3?0:L-2});
     if(lim)txt(BLINES[q[0]%BLINES.length],62,224,7.5,'#ffd9ee','center',{w:'800',stroke:'#1b1420',sw:3});
-    if(L>0&&!picked&&!lim)txt(['','Is it warm in here?','A bit warm in here.','Somebody open a window!','Call the canon lawyer!'][L],62,224,7,'#ffd9ee','center',{w:'800',stroke:'#1b1420',sw:3});}
+    if(L>2&&!picked&&!lim&&v%2)txt(['','','','A bit warm in here.','Call the canon lawyer!'][L],62,224,7,'#ffd9ee','center',{w:'800',stroke:'#1b1420',sw:3});}
   else person(62,214,ST.host,{s:ST.host===LAWYER?1.75:2,t:gt,pose:picked?(ok?'cheer':'idle'):'book',face:picked?(ok?'happy':'flat'):'smile',hat:ST.host===LAWYER?LH():undefined});
-  if(picked&&BLIM.has(q[0])&&SET===2){const k=Math.min(1,revT/.9),cx=-30+k*130,cy=258;person(cx,cy,BISHOP,{s:1.6,t:gt,pose:k<1?'walk':'idle',face:k<1?'flat':(Math.floor(gt/1.6)%2?'sad':'flat'),hat:'zucchetto',tilt:k<1?0:.09});
+  if(picked&&BLIM.has(q[0])&&SET===2){const k=Math.min(1,revT/.9),cx=-30+k*130,cy=258;person(cx,cy,BISHOP,{s:1.6,t:gt,pose:k<1?'walk':'idle',face:k<1?'flat':((gt%3.4)>2.9?'wink':'smile'),hat:'zucchetto',sweat:k<1?0:1});
     if(k>=1)txt(BLINES[q[0]%BLINES.length],cx-34,cy-96,7.5,'#ffd9ee','center',{w:'800',stroke:'#1b1420',sw:3});}
   if(picked&&/Fr\. Crane/.test(q[2])){const k=Math.min(1,revT/.8),cx=-30+k*130,cy=258,s=1.6;person(cx,cy,CRANE,{s,t:gt,pose:k<1?'walk':'sad',face:'sad'});
     if(k>=1){ctx.fillStyle='rgba(120,190,255,.95)';for(const sd of[-1,1]){const d=((gt*.9+(sd>0?.5:0))%1);ctx.globalAlpha=1-d*.7;ell(cx+sd*5.6*s,cy-(41.5-d*9)*s,1.1,1.7+d*.6);ctx.fill();}ctx.globalAlpha=1;}}
@@ -760,7 +761,7 @@ function drawFinal(){ctx.drawImage(BG[SETS[FIN.set||0].bg],0,0);const top=FIN.to
 // MINI-GAMES
 // =========================================================
 const MGKEYS=['dunk','biretta','decree','pageant','whack','stamp','cannon'];
-const BLIM=new Set([334,48,61,94,223,229,242,243,300,361,401,415,417,431,436,438,439,440,444,446,448,449,450,451,452,454,470,474,475,477,478,485,487,500,501,503,504]),BLINES=['Are we quite sure?','Who wrote that canon?','Surely there is an exception.','I shall look into this.','Hmm. Is that so?','Nobody told me that.'];
+const BLIM=new Set([334,48,61,94,223,229,242,243,300,361,401,415,417,431,436,438,439,440,444,446,448,449,450,451,452,454,470,474,475,477,478,485,487,500,501,503,504]),BLINES=['Fair enough.','Who wrote that canon?','As it should be, I suppose.','I shall look into this.','Hmm. Is that so?','Good to know.'];
 const SETMG=['rally','filing'];
 function mgOrder(){if(SET>0){const f=LS.get('craniac_mgq2',0)|0;LS.set('craniac_mgq2',1-f);return f?['filing','rally']:['rally','filing'];}let q=LS.get('craniac_mgq',[]);if(!Array.isArray(q))q=[];q=q.filter(k=>MGKEYS.includes(k));const out=[];while(out.length<Math.min(ROUNDS-1,MGKEYS.length)){if(!q.length){const a=MGKEYS.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}q=a.filter(k=>!out.includes(k)).concat(a.filter(k=>out.includes(k)));}out.push(q.shift());}LS.set('craniac_mgq',q);return out;}
 function startMG(key,level,practice){M=MG[key](level);M.key=key;M.practice=practice;M.phase='intro';M.pt=0;fx=[];ptrs.clear();state='mg';}

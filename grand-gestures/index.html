@@ -640,8 +640,9 @@ const Play={
       const sx=h.x-cam+(this.fx.pinch?((this.t>>1)%2?1:-1):0);spr(set[st],sx,h.y-24,h.face<0);
       const g=this.st.gift;if(g!=='dog'&&this.mode!=='sad'){const gs=GIFTSPR[g];
         if(g==='lobster'&&this.fx.pinch)spr(gs,sx+10,h.y-24,false);
-        else if(g==='guitar')spr(gs,h.face>0?sx+8:sx,h.y-22+(this.fx.kneel?2:0),h.face<0);
-        else spr(gs,h.face>0?sx+10:sx-gs.w+6,h.y-17-gs.h/2+(this.fx.kneel?2:0),h.face<0);}
+        else{const kn=this.fx.kneel?2:0,top=h.y-12+kn,hx=h.face>0?sx+13:sx+2;
+          spr(gs,h.face>0?hx-2:hx-gs.w+3,top,h.face<0);
+          rect(hx-1,h.y-11+kn,3,3,'#1b1325');rect(hx,h.y-10+kn,1,1,'#f6c79e');}}
       if(this.fx.sweat){rect(sx+3,h.y-26+((90-this.fx.sweat)/8|0),2,3,'#9be0ff');}
       if(this.fx.notes&&this.t%12===0)addPart({t:'note',x:h.x+14,y:h.y-30,vx:.3,vy:-.5,life:50,c:'#ffd060'});}
     for(const s of this.shoes)spr(SHOE,s.x-cam,s.y);

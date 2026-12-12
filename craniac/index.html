@@ -479,10 +479,8 @@ const keys={};let touchSeen=coarse,kbd=false;
 const inp={act:false,ax:0,ay:0,brake:false};
 let actEdge=false,lastTap=null;const ptrs=new Map();
 const tilt={on:false,x:0,y:0,zx:null,zy:null};
-function tiltAsk(){try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)DeviceOrientationEvent.requestPermission().catch(()=>{});}catch(e){}tilt.zx=null;}
-addEventListener('deviceorientation',e=>{if(e.beta==null||e.gamma==null)return;let a=0;try{a=(screen.orientation&&screen.orientation.angle)||window.orientation||0;}catch(_){}
-  let x,y;if(a===90){x=e.beta;y=-e.gamma;}else if(a===270||a===-90){x=-e.beta;y=e.gamma;}else{x=e.gamma;y=e.beta;}
-  if(tilt.zx==null){tilt.zx=x;tilt.zy=y;}if(Math.abs(x-tilt.zx)>4||Math.abs(y-tilt.zy)>4)tilt.on=true;if(!tilt.on)return;tilt.x=clamp((x-tilt.zx)/22,-1.2,1.2);tilt.y=clamp((y-tilt.zy)/22,-1.2,1.2);});
+// phone tilt is off in every mini-game (Mitchell, 2026-12-12): only the on-screen controls steer
+function tiltAsk(){}
 const BTN_A={x:46,y:222,r:27},BTN_B={x:106,y:242,r:17},BAR={x:444,y0:74,y1:238},PAD={x:418,y:196,r:44};
 function readInput(){let ax=0,ay=0,brake=!!keys.Control;
   if(keys.ArrowLeft)ax-=1;if(keys.ArrowRight)ax+=1;if(keys.ArrowUp)ay-=1;if(keys.ArrowDown)ay+=1;
@@ -774,7 +772,7 @@ const MG={};
 // ----- Dunk the Canon Lawyer -----
 MG.dunk=function(level){
   const T={x:398,y:96},QUIPS=['Read that strictly. Canon 18.','A doubt of fact. Still dry.','That throw lacked canonical form.','Custom takes thirty years. Keep trying.','I see no just cause for that.','Ignorance of the target is no excuse.'],WET=['I appeal to the Rota!','Recourse! Ten useful days!','This was not in my decree.','Salus animarum... glub.'];
-  const m={name:'DUNK THE CANON LAWYER',hint:coarse?'Tilt your phone, or drag the pad on the right, to hold the gold ring on the target. Then press PITCH.':'The gold ring drifts. Move it onto the target with the Up and Down arrows, then press Shift or Space to pitch.',pad:'pad',actLabel:'PITCH',
+  const m={name:'DUNK THE CANON LAWYER',hint:coarse?'Drag the pad on the right to hold the gold ring on the target. Then press PITCH.':'The gold ring drifts. Move it onto the target with the Up and Down arrows, then press Shift or Space to pitch.',pad:'pad',actLabel:'PITCH',
     balls:10,score:0,dunks:0,t:0,p:{x:0,y:36},ball:null,st:'sit',stT:0,py:0,wet:0,quip:null,quipT:0,R:16-Math.min(level,3)*1.5,over:false,endT:0,streak:0,mx:T.x,my:T.y,plank:0,turn:0,arm:0};
   const PX=176,PY=276,PS=1.45,BX=205,BY=233;
   m.begin=()=>{tiltAsk();};
@@ -944,7 +942,7 @@ function biscuit(x,y,t){const b=Math.abs(Math.sin(t*13))*2;ctx.fillStyle='rgba(0
 MG.pageant=function(level){
   const NAMES=['General Norms','The People of God','The Teaching Office','The Sanctifying Office','Temporal Goods','Sanctions','Processes'],NUM=['I','II','III','IV','V','VI','VII'],COL=['#7a1f2b','#1f4d7a','#2f6f3e','#7a1f2b','#5a3a7a','#1f4d7a','#2f6f3e'];
   const D=1050,LX=150,FY=222;
-  const m={name:'BABY JESUS LOVES CANON LAW',hint:(coarse?'Carry the seven books of the Code to the stable. Drag the round pad on the right toward the side the tower should lean back to. (Tilting the phone works too, until you touch the pad.) STEADY braces for a bump.':'Carry the seven books of the Code to the stable. Left and Right arrows keep the tower straight. Shift or Space braces for a bump.'),pad:'pad',actLabel:'STEADY',
+  const m={name:'BABY JESUS LOVES CANON LAW',hint:(coarse?'Carry the seven books of the Code to the stable. Drag the round pad on the right toward the side the tower should lean back to. STEADY braces for a bump.':'Carry the seven books of the Code to the stable. Left and Right arrows keep the tower straight. Shift or Space braces for a bump.'),pad:'pad',actLabel:'STEADY',
     score:0,over:false,t:0,d:0,n:7,th:0,om:0,brace:0,cool:0,obs:[],next:3,loose:[],done:false,endT:0,msg:null,msgT:0,v:0,woof:0};
   m.begin=()=>{tiltAsk();};
   const drop=()=>{if(m.n<=0)return;m.n--;const dir=Math.sign(m.th)||1;m.loose.push({x:LX+14+m.th*m.n*2.6,y:FY-30-LAWYER.leg*1.15-m.n*6,vx:dir*rand(40,70),vy:-60,rot:0,vr:dir*rand(4,8),col:COL[m.n],life:2.2});m.msg='There goes Book '+NUM[m.n]+': '+NAMES[m.n];m.msgT=2.4;m.th=0;m.om=0;sfx('bump');shake=2;if(m.n===0){m.endT=0;m.done=true;}};

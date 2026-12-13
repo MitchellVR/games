@@ -248,8 +248,22 @@ function pollPad() {
   let pads = [];
   try { pads = (padBlocked || !navigator.getGamepads) ? [] : (navigator.getGamepads() || []); } catch (e) { padBlocked = true; } // some previews block controllers
   let g = null; for (const p of pads) if (p && p.connected) { g = p; break; }
-  if (!g) { pad.b = []; pad.ax = pad.ay = 0; return; }
-  pad.b = g.buttons.map(b => b.pressed || b.value > 0.5);
+  if (!g) { if (pad.id) say('Controller disconnected', 2.5); pad.id = null; pad.b = []; pad.ax = pad.ay = 0; return; }
+  let raw = g.buttons.map(b => !!b && (b.pressed || b.value > 0.5));
+  if (g.mapping !== 'standard') {
+    // controllers Chrome doesn't recognise (e.g. Logitech in D mode): typical DirectInput order X,A,B,Y,LB,RB,LT,RT,Back,Start
+    const r = [];
+    r[0] = raw[1]; r[1] = raw[2]; r[2] = raw[0]; r[3] = raw[3]; r[4] = raw[4]; r[5] = raw[5]; r[6] = raw[6]; r[7] = raw[7]; r[8] = raw[8]; r[9] = raw[9];
+    // d-pad reported as a hat axis
+    const hat = g.axes.length > 9 ? g.axes[9] : (g.axes.length > 6 ? null : null);
+    if (hat != null && hat >= -1.01 && hat <= 1.01 && Math.abs(hat) < 1.5) {
+      const h = Math.round((hat + 1) * 3.5); // 0..7, 8+ = centre
+      if (hat <= 1.0) { r[12] = [0, 1, 7].includes(h); r[15] = [1, 2, 3].includes(h); r[13] = [3, 4, 5].includes(h); r[14] = [5, 6, 7].includes(h); }
+    }
+    raw = r;
+  }
+  pad.b = raw;
+  if (!pad.id) { pad.id = g.id; say('Controller connected', 2.5); }
   pad.ax = Math.abs(g.axes[0]) > 0.35 ? g.axes[0] : 0;
   pad.ay = Math.abs(g.axes[1]) > 0.45 ? g.axes[1] : 0;
   if (pad.b.some(Boolean) || pad.ax || pad.ay) { if (lastInput !== 'pad') lastInput = 'pad'; initAudio(); }
@@ -1069,6 +1083,7 @@ async function boot() {
   document.getElementById('loading').remove();
   requestAnimationFrame(frame);
 }
+window.addEventListener('gamepadconnected', () => { lastInput = 'pad'; });
 window.addEventListener('beforeunload', () => { if (state !== 'title') saveGame(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state !== 'title') saveGame(); });
 window.RIG = { get player() { return player; }, get game() { return game; }, get state() { return state; }, keys, isSolid, idx, get solid() { return solid; }, W, H, get ore() { return ore; } };

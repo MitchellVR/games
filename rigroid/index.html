@@ -165,6 +165,7 @@ function genWorld(s) {
   for (let x = 0; x < W; x++) ore[x] = 0;
   // the Heart of the Mine at the bottom
   HEART.x = 20 + ((R() * 20) | 0); HEART.y = H - 4;
+  placeSecrets(R);
   ore[HEART.y * W + HEART.x] = 99;
 }
 const idx = (x, y) => y * W + x;
@@ -199,7 +200,7 @@ let endT = 0;
 let autoSaveT = 0;
 
 function newGame(s) {
-  game = { money: 0, up: { pick: 0, reach: 0, bag: 0, lamp: 0, boots: 0 }, bag: [], deepest: 0, sold: 0, heart: false, time: 0 };
+  game = { money: 0, up: { pick: 0, reach: 0, bag: 0, lamp: 0, boots: 0 }, bag: [], deepest: 0, sold: 0, heart: false, time: 0, secrets: [] };
   genWorld(s || ((Math.random() * 1e9) | 0));
   player = { x: SPAWN_X, y: 0, vx: 0, vy: 0, face: 1, ground: true, anim: 0, stepOff: 0 };
 }
@@ -334,6 +335,7 @@ function dust(x, y, L) {
   for (let i = 0; i < 9; i++) particles.push({ x: x + Math.random(), y: y + Math.random(), vx: (Math.random() - 0.5) * 5, vy: -Math.random() * 5, t: 0.5 + Math.random() * 0.4, c: col, s: 0.06 + Math.random() * 0.08 });
 }
 function collect(kind, tx, ty) {
+  if (kind >= SECRET_BASE && kind < SECRET_BASE + SECRETS.length) { triggerSecret(kind - SECRET_BASE); return true; }
   if (kind === 99) { // the heart
     game.heart = true; playExact('relic_0_0', 1); shake = 0.6;
     flyers.push({ x: tx + 0.5, y: ty + 0.5, kind: 7, t: 0, big: true });
@@ -481,6 +483,7 @@ function update(dt) {
   else if (state === 'play') updatePlay(dt);
   else if (state === 'shop') updateShop(dt);
   else if (state === 'pause') updatePause(dt);
+  else if (state === 'secret') updateSecret(dt);
   else if (state === 'map') { if (hit('map') || hit('back') || hit('menu') || tapQueue.length) state = 'play'; }
   else if (state === 'ending') { endT += dt; if (endT > 2 && (hit('ok') || hit('jump') || hit('dig') || tapQueue.length)) { state = 'play'; } }
   tapQueue = [];
@@ -671,6 +674,7 @@ function drawWorld() {
     const i = idx(x, y), sx = (x - camX) * T, sy = (y - camY) * T;
     if (solid[i]) {
       if (ore[i] === 99) { drawHeart(sx, sy); }
+      else if (ore[i] >= SECRET_BASE && ore[i] < SECRET_BASE + SECRETS.length) drawSecretTile(sx, sy, ore[i] - SECRET_BASE);
       else if (ore[i]) {
         const o = ORES[ore[i]], v = (hash(x, y) * 3) | 0;
         sprFit(o.key + v, sx + T / 2, sy + T / 2, T * 0.95);
@@ -942,9 +946,9 @@ function drawMap() {
   ctx.fillStyle = 'rgba(6,4,3,0.85)'; ctx.fillRect(0, 0, VW, VH);
   const s = Math.max(1, Math.min((VW - 40) / W, (VH - 90) / (game.deepest + 20)));
   const rows = Math.min(H, Math.ceil((VH - 90) / s));
-  const ox = (VW - W * s) / 2, oy = 60;
+  const ox = (VW - W * s) / 2, oy = 70;
   ctx.fillStyle = '#ffe2a0'; ctx.font = `400 26px Marcellus, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-  ctx.fillText('Map of the mine', VW / 2, 16);
+  ctx.fillText('Map of the mine', VW / 2, 12);
   for (let y = 0; y < rows; y++) for (let x = 0; x < W; x++) {
     const i = idx(x, y);
     if (y > game.deepest + 6) { ctx.fillStyle = '#120d0a'; }
@@ -953,6 +957,8 @@ function drawMap() {
     else ctx.fillStyle = { dirt: '#5b3b22', clay: '#4a3248', stone: '#4c4e55', slate: '#3b4058' }[layerAt(y, x).tex];
     ctx.fillRect(ox + x * s, oy + y * s, Math.ceil(s), Math.ceil(s));
   }
+  for (const sc of SECRETS) if (sc.y <= game.deepest + 6) { const f = (game.secrets || []).includes(sc.id); ctx.fillStyle = f ? '#ffd86a' : '#8a7550'; ctx.font = `800 ${Math.max(10, s * 2.2)}px Inter, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(f ? '★' : '?', ox + (sc.x + 0.5) * s, oy + (sc.y + 0.5) * s); }
+  ctx.fillStyle = '#c9b48c'; ctx.font = `400 14px Inter, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(`Secrets found: ${secretsFound()} of ${SECRETS.length}`, VW / 2, 46);
   ctx.fillStyle = '#ff5f4a'; ctx.beginPath(); ctx.arc(ox + player.x * s, oy + (player.y - 0.7) * s, Math.max(3, s * 0.8), 0, 7); ctx.fill();
   ctx.fillStyle = '#8fd0ff'; ctx.fillRect(ox + (HUT_X + 1) * s, oy - s * 3, s * 3, s * 3);
 }
@@ -1044,6 +1050,7 @@ function render(t) {
   if (state === 'map') drawMap();
   if (state === 'pause') drawPause();
   if (state === 'ending') drawEnding();
+  if (state === 'secret') drawSecret();
 }
 
 // ---------- main ----------
@@ -1065,6 +1072,274 @@ async function boot() {
 window.addEventListener('beforeunload', () => { if (state !== 'title') saveGame(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state !== 'title') saveGame(); });
 window.RIG = { get player() { return player; }, get game() { return game; }, get state() { return state; }, keys, isSolid, idx, get solid() { return solid; }, W, H, get ore() { return ore; } };
+
+// ============================================================
+//  SECRETS: dig into a glowing "?" stone and the game asks... how about a different game?
+// ============================================================
+const SECRETS = [
+  { id: 'jig',  word: 'Jigroid',  depth: 7,   line: 'Dig less. Dance more.' },
+  { id: 'cig',  word: 'Cigroid',  depth: 20,  line: 'Taking five. Then another five.' },
+  { id: 'big',  word: 'Bigroid',  depth: 36,  line: 'Why dig a tunnel when you can BE the tunnel?' },
+  { id: 'pig',  word: 'Pigroid',  depth: 52,  line: 'Rooting around for truffles. Close enough.' },
+  { id: 'gig',  word: 'Gigroid',  depth: 70,  line: 'Why make video games when AI can make them for you?' },
+  { id: 'wig',  word: 'Wigroid',  depth: 92,  line: 'Hmm. Do you have this one in gold?' },
+  { id: 'twig', word: 'Twigroid', depth: 118, line: 'All that rigging and none of the lifting.' },
+  { id: 'fig',  word: 'Figroid',  depth: 148, line: 'Gems are nice. Figs are nicer.' },
+  { id: 'frig', word: 'Frigroid', depth: 182, line: 'Too cold to dig. Way too cold.' },
+];
+const SECRET_BASE = 50;
+function placeSecrets(R) {
+  SECRETS.forEach((s, k) => {
+    const x = 4 + ((R() * (W - 8)) | 0), y = s.depth + ((R() * 4) | 0);
+    s.x = x; s.y = y; ore[idx(x, y)] = SECRET_BASE + k;
+  });
+}
+let secret = null; // { k, t }
+function triggerSecret(k) {
+  if (!game.secrets) game.secrets = [];
+  if (!game.secrets.includes(SECRETS[k].id)) game.secrets.push(SECRETS[k].id);
+  secret = { k, t: 0 }; state = 'secret';
+  play('discover_' + Math.min(5, k % 6), 0.8, { dry: 1 });
+  digT.key = -1; saveGame();
+}
+function updateSecret(dt) {
+  secret.t += dt;
+  if (secret.t > 4.6 && (hit('ok') || hit('jump') || hit('dig') || hit('back') || tapQueue.length)) { state = 'play'; secret = null; }
+}
+function secretsFound() { return (game && game.secrets) ? game.secrets.length : 0; }
+function drawSecretTile(sx, sy, k) {
+  const p = (performance.now() / 600 + k) % (Math.PI * 2);
+  const g = ctx.createRadialGradient(sx + T / 2, sy + T / 2, 1, sx + T / 2, sy + T / 2, T);
+  g.addColorStop(0, `rgba(255,220,120,${0.55 + Math.sin(p) * 0.2})`); g.addColorStop(1, 'rgba(255,220,120,0)');
+  ctx.fillStyle = g; ctx.fillRect(sx - T / 2, sy - T / 2, T * 2, T * 2);
+  roundRect(sx + T * 0.14, sy + T * 0.14, T * 0.72, T * 0.72, T * 0.18, '#3a2a18', '#ffd86a');
+  ctx.fillStyle = '#ffe9a8'; ctx.font = `800 ${Math.round(T * 0.52)}px Marcellus, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('?', sx + T / 2, sy + T / 2 + 2);
+}
+
+// ---- the little "videos" ----
+// the front-facing miner is 400x460 in image units: head centre (200,150), mouth (200,195), hands (55,240) and (345,240)
+function drawSecret() {
+  const s = SECRETS[secret.k], t = secret.t;
+  const fade = Math.min(1, t * 3);
+  ctx.fillStyle = `rgba(8,6,10,${0.9 * fade})`; ctx.fillRect(0, 0, VW, VH);
+  const stageH = Math.min(VH * 0.62, VW * 0.9 * 460 / 400);
+  const k = stageH / 460; // px per image unit
+  const cx = VW / 2, base = VH * 0.08 + stageH; // feet line
+  ctx.save(); ctx.globalAlpha = fade;
+  const fn = SCENES[s.id];
+  if (fn) fn(t, cx, base, k);
+  ctx.restore();
+  // the title card
+  if (t > 3) {
+    const a = Math.min(1, (t - 3) * 2);
+    ctx.globalAlpha = a;
+    const y = Math.min(VH - 70, base + 30);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `400 ${Math.round(Math.min(56, VW * 0.085))}px Marcellus, serif`;
+    ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+    const txt = `How about ${s.word}?`;
+    ctx.strokeText(txt, VW / 2, y); ctx.fillStyle = '#ffd86a'; ctx.fillText(txt, VW / 2, y);
+    ctx.font = `400 ${Math.round(Math.min(19, VW * 0.04))}px Inter, sans-serif`; ctx.fillStyle = '#f2dfb5';
+    ctx.fillText(s.line, VW / 2, y + Math.min(46, VW * 0.07));
+    if (t > 4.6) { ctx.fillStyle = '#b9a27c'; ctx.font = `400 13px Inter, sans-serif`; ctx.fillText(`Secret ${secretsFound()} of ${SECRETS.length} found · press any button`, VW / 2, Math.min(VH - 16, y + 80)); }
+    ctx.globalAlpha = 1;
+    if (t < 3.05) play('relic', 0.5, { dry: 1, gap: 2 });
+  }
+}
+function miner(cx, base, k, opts = {}) {
+  const im = IMG.shrug; if (!im || !im.width) return;
+  const sx = opts.sx || 1, sy = opts.sy || 1;
+  ctx.save(); ctx.translate(cx + (opts.dx || 0), base + (opts.dy || 0)); ctx.rotate(opts.rot || 0); ctx.scale(sx * (opts.flip ? -1 : 1), sy);
+  ctx.drawImage(im, -200 * k, -460 * k, 400 * k, 460 * k);
+  if (opts.after) opts.after();
+  ctx.restore();
+}
+// helper: convert image units (relative to the miner's feet-centre) to canvas while inside miner's transform
+const U = (k, x, y) => [(x - 200) * k, (y - 460) * k];
+function notes(t, cx, base, k, n = 6) {
+  ctx.font = `700 ${Math.round(40 * k)}px Inter, sans-serif`; ctx.textAlign = 'center';
+  for (let i = 0; i < n; i++) {
+    const ph = (t * 0.6 + i / n) % 1;
+    ctx.globalAlpha = Math.sin(ph * Math.PI);
+    ctx.fillStyle = ['#ffd86a', '#ff8ad8', '#7fe3ff', '#9dff8a'][i % 4];
+    ctx.fillText(i % 2 ? '♪' : '♫', cx + Math.sin(i * 2.3) * 260 * k + Math.sin(t * 2 + i) * 20 * k, base - 200 * k - ph * 300 * k);
+  }
+  ctx.globalAlpha = 1;
+}
+const SCENES = {
+  jig(t, cx, base, k) {
+    // disco floor and lights
+    for (let i = 0; i < 7; i++) {
+      ctx.fillStyle = `hsla(${(t * 120 + i * 50) % 360},90%,60%,0.18)`;
+      ctx.beginPath(); ctx.moveTo(cx + (i - 3) * 90 * k, 0); ctx.lineTo(cx + (i - 3) * 160 * k - 60 * k, base); ctx.lineTo(cx + (i - 3) * 160 * k + 60 * k, base); ctx.fill();
+    }
+    const beat = t * 4.2;
+    miner(cx, base, k, { dy: -Math.abs(Math.sin(beat * Math.PI / 2)) * 40 * k, rot: Math.sin(beat * Math.PI / 2) * 0.16, flip: Math.floor(beat / 2) % 2 === 1, sx: 1 + Math.sin(beat * Math.PI) * 0.04, sy: 1 - Math.sin(beat * Math.PI) * 0.04 });
+    notes(t, cx, base, k);
+    if ((t * 4.2 | 0) !== ((t - 1 / 60) * 4.2 | 0)) play('step_1', 0.4, { dry: 1 });
+  },
+  cig(t, cx, base, k) {
+    miner(cx, base, k, {
+      after() {
+        // a big cartoon cigar in the corner of the smirk
+        const [x, y] = U(k, 222, 192);
+        ctx.save(); ctx.translate(x, y); ctx.rotate(-0.18);
+        ctx.fillStyle = '#7a4a26'; ctx.strokeStyle = '#2a1a12'; ctx.lineWidth = 4 * k;
+        ctx.beginPath(); ctx.roundRect(0, -8 * k, 70 * k, 16 * k, 6 * k); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#c8322f'; ctx.fillRect(14 * k, -8 * k, 10 * k, 16 * k);
+        const glow = 0.6 + Math.sin(t * 6) * 0.4;
+        ctx.fillStyle = `rgba(255,${120 + glow * 80},40,1)`; ctx.beginPath(); ctx.arc(70 * k, 0, 8 * k, 0, 7); ctx.fill();
+        ctx.restore();
+      }
+    });
+    // smoke puffs drifting up
+    for (let i = 0; i < 6; i++) {
+      const ph = (t * 0.35 + i / 6) % 1;
+      ctx.globalAlpha = 0.6 * Math.sin(ph * Math.PI);
+      sprFit('smoke', cx + 95 * k + Math.sin(ph * 6 + i) * 30 * k, base - 280 * k - ph * 260 * k, (60 + ph * 120) * k);
+    }
+    ctx.globalAlpha = 1;
+    play('puff', 0.35, { dry: 1, gap: 1.6 });
+  },
+  big(t, cx, base, k) {
+    const g = Math.min(1, t / 2.4), e = g * g * (3 - 2 * g);
+    const sc = 0.35 + e * 2.4;
+    // keep his face in view while the rest of him outgrows the screen
+    const feet = Math.max(base, VH * 0.36 + 310 * k * sc);
+    ctx.fillStyle = '#4a3020'; ctx.fillRect(0, base, VW, VH - base);
+    miner(cx + shake, feet, k, { sx: sc, sy: sc });
+    if (t > 3) { ctx.fillStyle = 'rgba(8,6,10,0.55)'; ctx.fillRect(0, base - 10, VW, VH); }
+    if (g > 0.3) play('slam', 0.5, { dry: 1, gap: 0.8 });
+  },
+  pig(t, cx, base, k) {
+    const wig = Math.sin(t * 8) * 0.04;
+    miner(cx, base, k, {
+      rot: wig,
+      after() {
+        ctx.strokeStyle = '#2a1a12'; ctx.lineWidth = 6 * k;
+        // pig ears on top of his head
+        for (const sgn of [-1, 1]) {
+          const [x, y] = U(k, 200 + sgn * 58, 82);
+          ctx.fillStyle = '#f4a3b4';
+          ctx.beginPath(); ctx.moveTo(x - 24 * k * sgn, y + 14 * k); ctx.lineTo(x + 10 * k * sgn, y - 46 * k); ctx.lineTo(x + 30 * k * sgn, y + 10 * k); ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
+        // the snout
+        const [sx, sy] = U(k, 200, 186);
+        ctx.fillStyle = '#f4a3b4'; ctx.beginPath(); ctx.ellipse(sx, sy, 34 * k, 24 * k, 0, 0, 7); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#7a3442';
+        ctx.beginPath(); ctx.ellipse(sx - 11 * k, sy, 6 * k, 9 * k, 0, 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(sx + 11 * k, sy, 6 * k, 9 * k, 0, 0, 7); ctx.fill();
+        // curly tail
+        const [tx, ty] = U(k, 318, 330);
+        ctx.strokeStyle = '#f4a3b4'; ctx.lineWidth = 9 * k; ctx.beginPath();
+        for (let a = 0; a < 12; a += 0.3) ctx.lineTo(tx + a * 4 * k + Math.cos(a + t * 6) * 12 * k, ty + Math.sin(a + t * 6) * 12 * k);
+        ctx.stroke();
+      }
+    });
+    // mud splats
+    for (let i = 0; i < 5; i++) { ctx.fillStyle = '#5a3b22'; ctx.beginPath(); ctx.ellipse(cx + (i - 2) * 120 * k, base + 6 * k, 50 * k, 12 * k, 0, 0, 7); ctx.fill(); }
+  },
+  gig(t, cx, base, k) {
+    // he sits back while the laptop makes the game
+    miner(cx, base, k, {});
+    const lw = 300 * k, lh = 190 * k, lx = cx - lw / 2, ly = base - 250 * k;
+    ctx.fillStyle = '#2b2f36'; ctx.strokeStyle = '#111'; ctx.lineWidth = 5 * k;
+    ctx.beginPath(); ctx.roundRect(lx, ly, lw, lh, 12 * k); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#0f1724'; ctx.fillRect(lx + 12 * k, ly + 12 * k, lw - 24 * k, lh - 24 * k);
+    ctx.fillStyle = '#3a3f48'; ctx.beginPath(); ctx.moveTo(lx - 30 * k, ly + lh); ctx.lineTo(lx + lw + 30 * k, ly + lh); ctx.lineTo(lx + lw + 10 * k, ly + lh + 22 * k); ctx.lineTo(lx - 10 * k, ly + lh + 22 * k); ctx.fill(); ctx.stroke();
+    // the prompt types itself
+    const prompt = '> make my brother\'s game easier';
+    const n = Math.min(prompt.length, Math.floor(t * 16));
+    ctx.fillStyle = '#9dff8a'; ctx.font = `600 ${Math.round(14 * k)}px ui-monospace, monospace`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(prompt.slice(0, n) + (Math.floor(t * 3) % 2 ? '▌' : ''), lx + 24 * k, ly + 26 * k, lw - 48 * k);
+    if (t > 2.1) {
+      ctx.fillStyle = '#7fb0ff'; ctx.fillText('Building Rigroid...', lx + 24 * k, ly + 56 * k);
+      const s = SHEET.logo, w = lw - 70 * k, h = w * s[3] / s[2];
+      ctx.globalAlpha = Math.min(1, (t - 2.3) * 2);
+      if (t > 2.3) spr('logo', cx - w / 2, ly + lh - h - 22 * k, w, h);
+      ctx.globalAlpha = 1;
+    }
+    if (n < prompt.length) play('tick', 0.25, { dry: 1, gap: 0.07 });
+  },
+  wig(t, cx, base, k) {
+    // the wig shop: foam heads on a shelf, a mirror, and he keeps trying them on
+    ctx.fillStyle = '#5a3b26'; ctx.fillRect(0, base - 420 * k, VW, 14 * k);
+    ctx.fillStyle = '#ffe9a8'; ctx.font = `400 ${Math.round(34 * k)}px Marcellus, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('WIGS · WIGS · WIGS', cx, base - 500 * k);
+    const shelf = [-1, 1].flatMap(sg => [sg * 330, sg * 480]);
+    shelf.forEach((dx, i) => {
+      const x = cx + dx * k, y = base - 470 * k;
+      ctx.fillStyle = '#e8e1d6'; ctx.strokeStyle = '#2a1a12'; ctx.lineWidth = 4 * k;
+      ctx.beginPath(); ctx.ellipse(x, y, 34 * k, 42 * k, 0, 0, 7); ctx.fill(); ctx.stroke();
+      WIGS[(i + 1) % WIGS.length].draw(x, y - 10 * k, k * 0.42);
+    });
+    // mirror frame beside him
+    ctx.strokeStyle = '#c99b3c'; ctx.lineWidth = 10 * k; ctx.fillStyle = 'rgba(200,225,240,0.12)';
+    ctx.beginPath(); ctx.ellipse(cx - 330 * k, base - 190 * k, 80 * k, 150 * k, 0, 0, 7); ctx.fill(); ctx.stroke();
+    const which = Math.min(WIGS.length - 1, Math.floor(t / 0.75));
+    miner(cx, base, k, { rot: Math.sin(t * 3) * 0.04, after() { const [x, y] = U(k, 200, 120); WIGS[which].draw(x, y, k); } });
+    if ((t / 0.75 | 0) !== ((t - 1 / 60) / 0.75 | 0)) play('puff', 0.4, { dry: 1 });
+  },
+  twig(t, cx, base, k) {
+    const sway = Math.sin(t * 2.5) * 0.08;
+    miner(cx, base, k, {
+      sx: 0.32, sy: 1.08, rot: sway,
+      after() {
+        // a little leaf sprouting from his head
+        const [x, y] = U(k, 200, 62);
+        ctx.strokeStyle = '#5a3b22'; ctx.lineWidth = 6 * k; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 40 * k); ctx.stroke();
+        ctx.fillStyle = '#6fcf5a'; ctx.beginPath(); ctx.ellipse(x + 26 * k, y - 46 * k, 30 * k, 14 * k, -0.4, 0, 7); ctx.fill();
+      }
+    });
+    // wind lines
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 3;
+    for (let i = 0; i < 5; i++) { const x = ((t * 300 + i * 160) % (VW + 200)) - 100; ctx.beginPath(); ctx.moveTo(x, base - (100 + i * 60) * k); ctx.lineTo(x + 80, base - (100 + i * 60) * k); ctx.stroke(); }
+  },
+  fig(t, cx, base, k) {
+    // figs raining down, he catches one
+    for (let i = 0; i < 14; i++) {
+      const x = cx + Math.sin(i * 7.1) * VW * 0.45, ph = (t * 0.5 + i / 14) % 1;
+      drawFig(x, ph * (base + 40), 22 * k, i + t);
+    }
+    miner(cx, base, k, { after() { const [x, y] = U(k, 345, 222); drawFig(x, y, 26 * k, 0); const [a, b] = U(k, 55, 222); drawFig(a, b, 26 * k, 1); } });
+  },
+  frig(t, cx, base, k) {
+    // snow, then he freezes solid in a block of ice
+    const fz = Math.min(1, Math.max(0, (t - 0.6) / 1.4));
+    miner(cx + (fz < 1 ? Math.sin(t * 60) * 3 : 0), base, k, {});
+    ctx.fillStyle = `rgba(140,200,255,${0.35 * fz})`; ctx.fillRect(cx - 230 * k, base - 480 * k * fz, 460 * k, 480 * k * fz);
+    ctx.strokeStyle = `rgba(230,250,255,${0.9 * fz})`; ctx.lineWidth = 5 * k; ctx.strokeRect(cx - 230 * k, base - 480 * k * fz, 460 * k, 480 * k * fz);
+    ctx.fillStyle = `rgba(255,255,255,${0.5 * fz})`; ctx.beginPath(); ctx.moveTo(cx - 200 * k, base - 440 * k * fz); ctx.lineTo(cx - 120 * k, base - 440 * k * fz); ctx.lineTo(cx - 200 * k, base - 300 * k * fz); ctx.fill();
+    ctx.fillStyle = '#fff';
+    for (let i = 0; i < 60; i++) { const x = (Math.sin(i * 12.9) * 0.5 + 0.5) * VW + Math.sin(t + i) * 20, y = ((t * 60 + i * 37) % (VH + 20)); ctx.beginPath(); ctx.arc(x, y, 2 + (i % 3), 0, 7); ctx.fill(); }
+    if (fz > 0.95) play('crumble_1', 0.4, { dry: 1, gap: 3 });
+  },
+};
+function drawFig(x, y, r, rot) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(rot) * 0.4);
+  ctx.fillStyle = '#6b2f5e'; ctx.strokeStyle = '#2a1a12'; ctx.lineWidth = Math.max(2, r * 0.15);
+  ctx.beginPath(); ctx.moveTo(0, -r * 1.2); ctx.bezierCurveTo(r * 1.1, -r * 0.4, r * 1.1, r, 0, r); ctx.bezierCurveTo(-r * 1.1, r, -r * 1.1, -r * 0.4, 0, -r * 1.2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#6fa04a'; ctx.fillRect(-r * 0.12, -r * 1.5, r * 0.24, r * 0.4);
+  ctx.restore();
+}
+
+// wigs for the wig shop; drawn around a head centre (x,y) at scale k (image units)
+function curls(x, y, k, list, fill) {
+  ctx.fillStyle = fill; ctx.strokeStyle = 'rgba(40,25,15,0.7)'; ctx.lineWidth = 3 * k;
+  for (const [dx, dy, r] of list) { ctx.beginPath(); ctx.arc(x + dx * k, y + dy * k, r * k, 0, 7); ctx.fill(); ctx.stroke(); }
+}
+const WIGS = [
+  { draw(x, y, k) { curls(x, y, k, [[0, -66, 44], [-50, -54, 34], [50, -54, 34], [-86, -22, 30], [86, -22, 30], [-98, 22, 28], [98, 22, 28], [-96, 64, 26], [96, 64, 26], [-26, -76, 30], [26, -76, 30]], '#f6f3ea'); } },  // powdered
+  { draw(x, y, k) { const l = []; for (let a = 0; a < 6.28; a += 0.4) l.push([Math.cos(a) * 110, Math.sin(a) * 100 - 30, 40]); curls(x, y, k, l, '#3b2416'); curls(x, y, k, [[0, -40, 80]], '#3b2416'); } },  // afro
+  { draw(x, y, k) { ctx.fillStyle = '#f4d35e'; ctx.strokeStyle = 'rgba(40,25,15,0.7)'; ctx.lineWidth = 4 * k;
+      ctx.beginPath(); ctx.moveTo(x - 96 * k, y + 150 * k); ctx.quadraticCurveTo(x - 120 * k, y - 120 * k, x, y - 110 * k); ctx.quadraticCurveTo(x + 120 * k, y - 120 * k, x + 96 * k, y + 150 * k);
+      ctx.lineTo(x + 70 * k, y + 150 * k); ctx.quadraticCurveTo(x + 80 * k, y - 40 * k, x, y - 50 * k); ctx.quadraticCurveTo(x - 80 * k, y - 40 * k, x - 70 * k, y + 150 * k); ctx.closePath(); ctx.fill(); ctx.stroke(); } },  // long blonde
+  { draw(x, y, k) { ctx.fillStyle = '#ff7ab8'; ctx.strokeStyle = 'rgba(40,25,15,0.7)'; ctx.lineWidth = 4 * k;
+      ctx.beginPath(); ctx.moveTo(x - 100 * k, y + 60 * k); ctx.quadraticCurveTo(x - 110 * k, y - 110 * k, x, y - 104 * k); ctx.quadraticCurveTo(x + 110 * k, y - 110 * k, x + 100 * k, y + 60 * k); ctx.lineTo(x + 60 * k, y + 50 * k); ctx.quadraticCurveTo(x + 40 * k, y - 50 * k, x - 50 * k, y - 34 * k); ctx.lineTo(x - 60 * k, y + 50 * k); ctx.closePath(); ctx.fill(); ctx.stroke(); } },  // pink bob
+  { draw(x, y, k) { curls(x, y, k, [[0, -70, 50], [-56, -50, 36], [56, -50, 36], [-90, 0, 28], [90, 0, 28], [-80, 60, 30], [80, 60, 30], [-60, 110, 32], [60, 110, 32]], '#d4a017'); } },  // gold curls, the one he wanted
+];
+
 boot();
 
 </script>

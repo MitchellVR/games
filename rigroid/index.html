@@ -53,14 +53,14 @@ const LAYERS = [ // depth starts, texture, background, hardness
   { from: 44,  tex: 'slate', bg: 'stonebg', hard: 2.2, crumble: 1 },
 ];
 const UPGRADES = [
-  { id: 'pick',  name: 'Rigged Pick',   icon: 'pick',    desc: l => `Digs ${[1, 1.6, 2.4, 3.4, 5][l]}x as fast`, cost: [60, 220, 650, 1900] },
+  { id: 'pick',  name: 'Rigged Pick',   icon: 'pick',    desc: l => `Digs ${PICK[l]}x as fast`, cost: [60, 220, 650, 1900] },
   { id: 'reach', name: 'Rigged Reach',  icon: 'glass',   desc: l => `Grabs ore ${l + 1} row${l ? 's' : ''} above and below the tunnel`, cost: [90, 300, 900, 2400] },
   { id: 'lamp',  name: 'Brighter Lamp', icon: 'lantern', desc: l => `Lights ${LAMPS[l]} steps around you`, cost: [40, 160, 460, 1300] },
   { id: 'boots', name: 'Spring Boots',  icon: 'boots',   desc: l => `Walk ${Math.round(100 + l * 15)}% speed, jump higher`, cost: [80, 260, 720, 2000] },
 ];
 const BAGS = [20, 34, 54, 84, 140];
 const LAMPS = [7.5, 9, 10.5, 12, 14];
-const PICK = [1, 1.6, 2.4, 3.4, 5];
+const PICK = [1, 1.08, 1.16, 1.24, 1.32]; // kept gentle: any faster and he outruns his own pick
 
 // ---------- canvas ----------
 const cv = document.getElementById('c');
@@ -167,6 +167,7 @@ function genWorld(s) {
   // the Heart of the Mine at the bottom
   HEART.x = 20 + ((R() * 20) | 0); HEART.y = H - 4;
   placeSecrets(R);
+  placeChina();
   ore[HEART.y * W + HEART.x] = 99;
 }
 const idx = (x, y) => y * W + x;
@@ -471,7 +472,7 @@ function digTargets() {
   return { list, lead, cur, feet, head, v };
 }
 // tuned so a tunnel all the way across the mine takes about 10 seconds, at any depth
-function digTime(x, y) { return 0.008 * (0.85 + 0.15 * layerAt(y, x).hard) / PICK[game.up.pick]; }
+function digTime(x, y) { return 0.006 * (0.85 + 0.15 * layerAt(y, x).hard) / PICK[game.up.pick]; }
 let autoWalk = 0;
 // digging down stops after 2 rows per press, so you never overdig
 let downAnchor = null;
@@ -520,6 +521,7 @@ function updateDig(dt) {
   // going down beside something that can't be dug (the hard top layer, the foundation): just dig straight down instead
   if (!breakable(tgt[0], tgt[1]) && v > 0 && breakable(cur, feet + 1)) tgt = [cur, feet + 1];
   if (!breakable(tgt[0], tgt[1])) {
+    if (chinaRock(tgt[0], tgt[1]) || (v > 0 && chinaRock(cur, feet + 1))) return true; // the last dig
     if (hintT <= 0) {
       if (tgt[1] < FOUND_DEPTH && tgt[0] >= FOUND_X0 && tgt[0] <= FOUND_X1) say('Not under the Jassay! That foundation stays put.', 3);
       else if (tgt[1] < CRUST) say(p.y < 0.5 ? 'The top layer is too hard. Drop in through one of the 4 openings.' : 'The top layer is too hard to dig. Climb out along either outer wall.', 4);
@@ -569,6 +571,7 @@ function update(dt) {
   else if (state === 'pause') updatePause(dt);
   else if (state === 'secret') updateSecret(dt);
   else if (state === 'sell') updateSell(dt);
+  else if (state === 'china') updateChina(dt);
   else if (state === 'map') { if (hit('map') || hit('back') || hit('menu') || tapQueue.length) state = 'play'; }
   else if (state === 'ending') { endT += dt; if (endT > 2 && (hit('ok') || hit('jump') || hit('dig') || tapQueue.length)) { state = 'play'; } }
   tapQueue = [];
@@ -592,7 +595,7 @@ function updatePlay(dt) {
   if (digging && !autoWalk && p.ground) p.vx = 0;
   if (digging && autoWalk && autoWalk !== p.face && !digDown) dir = 0;
   if (digging && !autoWalk && p.ground) dir = 0;
-  const speed = 4.4 * (1 + game.up.boots * 0.15) * (digging && autoWalk ? 5.6 : 1);
+  const speed = digging && autoWalk ? 4.4 * 4.4 : 4.4 * (1 + game.up.boots * 0.15); // boots help walking, not the auto-dig pace
   if (vaultT > 0) { vaultT -= dt; dir = 0; }
   // after a vault, ignore the direction you were climbing until you let go of it
   if (vaultLock) { if ((vaultLock < 0 && held('left')) || (vaultLock > 0 && held('right'))) { if (dir === vaultLock) dir = 0; } else vaultLock = 0; }
@@ -770,6 +773,11 @@ function drawWorld() {
       const im = crust ? IMG.slate : solid[i] === 2 ? IMG.brick : IMG[L.tex];
       ctx.drawImage(im, (x * ts) % 256, (y * ts) % 256, ts, ts, sx, sy, T + 0.6, T + 0.6);
       if (crust) { ctx.fillStyle = 'rgba(15,12,20,0.35)'; ctx.fillRect(sx, sy, T + 0.6, T + 0.6); }
+      if (solid[i] === 3) { // the glowing bedrock seam: the last dig
+        const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 300 + x);
+        ctx.fillStyle = `rgba(255,${120 + pulse * 60},40,${0.45 + pulse * 0.25})`; ctx.fillRect(sx, sy, T + 0.6, T + 0.6);
+        ctx.strokeStyle = '#ffe08a'; ctx.lineWidth = Math.max(2, T * 0.06); ctx.beginPath(); ctx.moveTo(sx + T * 0.2, sy + T * 0.1); ctx.lineTo(sx + T * 0.45, sy + T * 0.5); ctx.lineTo(sx + T * 0.3, sy + T * 0.9); ctx.moveTo(sx + T * 0.45, sy + T * 0.5); ctx.lineTo(sx + T * 0.8, sy + T * 0.6); ctx.stroke();
+      }
     } else {
       ctx.drawImage(IMG[L.bg], (x * ts) % 256, (y * ts) % 256, ts, ts, sx, sy, T + 0.6, T + 0.6);
       ctx.fillStyle = 'rgba(10,6,4,0.35)'; ctx.fillRect(sx, sy, T + 0.6, T + 0.6);
@@ -1078,6 +1086,7 @@ function drawMap() {
     const i = idx(x, y);
     if (y > game.deepest + 6) { ctx.fillStyle = '#120d0a'; }
     else if (!solid[i]) ctx.fillStyle = '#e9d29a';
+    else if (solid[i] === 3) ctx.fillStyle = '#ff9a3a';
     else if (solid[i] === 2) ctx.fillStyle = '#3b3530';
     else ctx.fillStyle = { dirt: '#5b3b22', clay: '#4a3248', stone: '#4c4e55', slate: '#3b4058' }[layerAt(y, x).tex];
     ctx.fillRect(ox + x * s, oy + y * s, Math.ceil(s), Math.ceil(s));
@@ -1214,6 +1223,7 @@ function render(t) {
   if (state === 'ending') drawEnding();
   if (state === 'secret') drawSecret();
   if (state === 'sell') drawSell();
+  if (state === 'china') drawChina();
 }
 
 // ---------- main ----------
@@ -1760,6 +1770,125 @@ function drawSell() {
   if (t > 20) bubble(mx + mw * 0.2, my - mh * 0.95, "What?! For all this, I'm going\nto need a big rig... roid.", fs, true);
   if (t > 23) { ctx.fillStyle = '#d8c6a4'; ctx.font = `400 14px Inter, sans-serif`; ctx.textAlign = 'center'; ctx.fillText('Press any button to continue', VW / 2, VH - 16); }
   else if (sell.canSkip) { ctx.fillStyle = 'rgba(216,198,164,0.7)'; ctx.font = `400 12px Inter, sans-serif`; ctx.textAlign = 'right'; ctx.fillText(`${btn('back')} to skip`, VW - 12, VH - 14); }
+}
+// ============================================================
+//  THE LAST DIG: a seam of glowing bedrock at the very bottom.
+//  Only a fully maxed-out rig can dig it. Then he digs straight
+//  through the Earth and pops out in China.
+// ============================================================
+const CHINA_X0 = W / 2 - 3, CHINA_X1 = W / 2 + 2, CHINA_Y = H - 2;
+function placeChina() { for (let x = CHINA_X0; x <= CHINA_X1; x++) { solid[idx(x, CHINA_Y)] = 3; ore[idx(x, CHINA_Y)] = 0; } }
+function maxedOut() { return UPGRADES.every(u => (game.up[u.id] || 0) >= u.cost.length); }
+function upgradesLeft() { return UPGRADES.reduce((n, u) => n + Math.max(0, u.cost.length - (game.up[u.id] || 0)), 0); }
+// called by the dig when the bedrock seam is in the way. Returns true if it handled it.
+function chinaRock(x, y) {
+  if (solid[idx(x, y)] !== 3) return false;
+  if (maxedOut()) { startChina(); return true; }
+  if (hintT <= 0) { const n = upgradesLeft(); say(`This glowing bedrock goes all the way through. Only a maxed-out rig can dig it: ${n} upgrade${n === 1 ? '' : 's'} to go at the Jassay.`, 5); hintT = 4; play('deny', 0.5); }
+  digT.key = -1;
+  return true;
+}
+let china = null;
+function startChina() { china = { t: 0 }; state = 'china'; play('relic_0_0', 0.9, { dry: 1 }); }
+function updateChina(dt) {
+  china.t += dt;
+  const t = china.t;
+  if (t < 9.5) { if (Math.floor(t * 8) !== Math.floor((t - dt) * 8)) play('hit_' + (t > 3.6 && t < 5.6 ? 1 : 0), 0.3, { dry: 1 }); }
+  if (t > 9.5 && t - dt <= 9.5) play('crumble', 0.8, { dry: 1 });
+  if (t > 10.4 && t - dt <= 10.4) play('relic', 0.6, { dry: 1 });
+  if (t > 13 && (hit('ok') || hit('jump') || hit('dig') || hit('back') || tapQueue.length)) {
+    game.china = true; state = 'play'; china = null;
+    player.x = SPAWN_X; player.y = 0; player.vx = player.vy = 0;
+    say('Back home again. Rigged, every inch of the way.', 4); saveGame();
+  }
+}
+// the long dig: the shaft scrolls past him, through the crust, the mantle, the core, and out the other side
+const CHINA_BANDS = [ // km from the start, colour, name
+  [0, '#7a4f2e', 'Dirt'], [40, '#6d4a6a', 'Clay'], [400, '#6a6d76', 'Rock'], [1200, '#8a3a1e', 'The Mantle'],
+  [2900, '#d9661c', 'The Outer Core'], [5100, '#ffcf4a', 'The Inner Core'], [7600, '#d9661c', 'The Outer Core'],
+  [9800, '#8a3a1e', 'The Mantle'], [11500, '#6a6d76', 'Rock'], [12300, '#6d4a6a', 'Clay'], [12700, '#7a4f2e', 'Dirt'],
+];
+const EARTH_KM = 12742;
+function chinaBand(km) { let b = CHINA_BANDS[0]; for (const c of CHINA_BANDS) if (km >= c[0]) b = c; return b; }
+function drawChina() {
+  const t = china.t;
+  if (t < 9.5) drawChinaShaft(t); else drawChinaEmerge(t - 9.5);
+}
+function drawChinaShaft(t) {
+  // ease in, race through the middle, ease out
+  const u = Math.min(1, t / 9.2), e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+  const km = e * EARTH_KM;
+  const band = chinaBand(km);
+  const hot = Math.max(0, 1 - Math.abs(km - EARTH_KM / 2) / 4200); // 1 at the core
+  ctx.fillStyle = band[1]; ctx.fillRect(0, 0, VW, VH);
+  // streaks of rock rushing past
+  const speed = 900 + 3200 * Math.sin(u * Math.PI);
+  for (let i = 0; i < 40; i++) {
+    const x = hash(i, 7) * VW, len = 30 + hash(i, 9) * 120, y = ((hash(i, 5) * VH * 2 - t * speed * (0.6 + hash(i, 2))) % (VH + len) + VH + len) % (VH + len) - len;
+    ctx.fillStyle = hot > 0.3 ? `rgba(255,${200 - hot * 80},90,${0.25 + hot * 0.4})` : 'rgba(0,0,0,0.18)';
+    ctx.fillRect(x, y, 3 + hash(i, 4) * 5, len);
+  }
+  // the shaft he is digging: a dark column with lit walls
+  const sw = Math.min(VW * 0.32, 260), sx = VW / 2 - sw / 2;
+  ctx.fillStyle = 'rgba(10,6,4,0.55)'; ctx.fillRect(sx, 0, sw, VH);
+  ctx.fillStyle = hot > 0.2 ? `rgba(255,170,60,${hot * 0.5})` : 'rgba(255,220,160,0.12)'; ctx.fillRect(sx, 0, 5, VH); ctx.fillRect(sx + sw - 5, 0, 5, VH);
+  // heat glow at the core
+  if (hot > 0) { const g = ctx.createRadialGradient(VW / 2, VH / 2, 10, VW / 2, VH / 2, Math.max(VW, VH) * 0.7); g.addColorStop(0, `rgba(255,240,180,${hot * 0.55})`); g.addColorStop(1, 'rgba(255,120,30,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH); }
+  // the miner, head first, digging. Past the core, down becomes up: he flips round
+  const flip = km > EARTH_KM / 2;
+  const stageH = Math.min(VH * 0.42, sw * 1.5), k = stageH / 460;
+  const face = hot > 0.55 ? 'shocked' : flip ? 'pleased' : 'clever';
+  const wob = Math.sin(t * 30) * 4;
+  ctx.save(); ctx.translate(VW / 2 + wob, VH * 0.5); ctx.rotate(flip ? 0 : Math.PI);
+  miner(0, stageH / 2, k, { face });
+  ctx.restore();
+  // dirt flying off the pick
+  for (let i = 0; i < 10; i++) { const ph = (t * 3 + i / 10) % 1; ctx.fillStyle = band[1] === '#ffcf4a' ? '#fff3b0' : 'rgba(40,24,12,0.8)'; ctx.beginPath(); ctx.arc(VW / 2 + Math.sin(i * 2.4) * sw * 0.4 * ph, VH * 0.5 + (flip ? -1 : 1) * stageH * 0.55 - (flip ? -1 : 1) * ph * VH * 0.4, 4 + (i % 3) * 2, 0, 7); ctx.fill(); }
+  // depth meter
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  roundRect(VW / 2 - 150, 18, 300, 64, 12, 'rgba(20,12,6,0.8)', '#e8c66d');
+  ctx.fillStyle = '#ffd86a'; ctx.font = `800 28px Inter, sans-serif`; ctx.fillText(`${Math.round(km).toLocaleString()} km`, VW / 2, 42);
+  ctx.fillStyle = '#f2dfb5'; ctx.font = `400 14px Inter, sans-serif`; ctx.fillText(band[2], VW / 2, 68);
+  if (hot > 0.75) { ctx.fillStyle = '#fff6d0'; ctx.font = `400 ${Math.round(Math.min(40, VW * 0.06))}px Marcellus, serif`; ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(80,20,0,0.7)'; ctx.strokeText('The centre of the Earth!', VW / 2, VH * 0.86); ctx.fillText('The centre of the Earth!', VW / 2, VH * 0.86); }
+  if (t < 1.6) { ctx.globalAlpha = 1 - t / 1.6; ctx.fillStyle = '#fff1d2'; ctx.font = `400 ${Math.round(Math.min(36, VW * 0.055))}px Marcellus, serif`; ctx.fillText('Fully rigged. Straight down.', VW / 2, VH * 0.86); ctx.globalAlpha = 1; }
+}
+function drawChinaEmerge(t) {
+  // daylight on the far side of the world: misty mountains, the Great Wall, a pagoda, red lanterns
+  const g = ctx.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, '#f7c98b'); g.addColorStop(0.55, '#fbe6c4'); g.addColorStop(1, '#cfe3c0'); ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+  ctx.fillStyle = 'rgba(255,240,210,0.9)'; ctx.beginPath(); ctx.arc(VW * 0.78, VH * 0.2, Math.min(VW, VH) * 0.08, 0, 7); ctx.fill();
+  const ridge = (base, amp, col, seed) => { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, VH); for (let x = 0; x <= VW; x += 8) ctx.lineTo(x, base - amp * (0.55 + 0.45 * Math.sin(x / VW * 6 + seed) * Math.sin(x / VW * 2.3 + seed * 2))); ctx.lineTo(VW, VH); ctx.fill(); };
+  ridge(VH * 0.55, VH * 0.28, '#b7c7c9', 1); ridge(VH * 0.62, VH * 0.2, '#93ad9c', 3);
+  // the Great Wall snaking along the near ridge
+  const wy = x => VH * 0.66 - VH * 0.14 * (0.55 + 0.45 * Math.sin(x / VW * 6 + 5) * Math.sin(x / VW * 2.3 + 10));
+  ridge(VH * 0.7, VH * 0.14, '#6f9a6a', 5);
+  ctx.strokeStyle = '#8d7a62'; ctx.lineWidth = Math.max(6, VH * 0.018); ctx.lineJoin = 'round'; ctx.beginPath(); for (let x = 0; x <= VW; x += 8) ctx.lineTo(x, wy(x) - 4); ctx.stroke();
+  ctx.fillStyle = '#8d7a62'; for (let i = 0; i < 6; i++) { const x = (i + 0.5) / 6 * VW, y = wy(x) - 4; ctx.fillRect(x - 9, y - 22, 18, 22); ctx.fillRect(x - 12, y - 26, 24, 6); }
+  // a pagoda on the hill
+  const px = VW * 0.2, py = VH * 0.6;
+  for (let i = 0; i < 4; i++) { const w = 90 - i * 16, y = py - i * 30; ctx.fillStyle = '#b8322a'; ctx.fillRect(px - w * 0.32, y - 22, w * 0.64, 22); ctx.fillStyle = '#3a4a3c'; ctx.beginPath(); ctx.moveTo(px - w / 2 - 10, y - 18); ctx.quadraticCurveTo(px, y - 34, px + w / 2 + 10, y - 18); ctx.lineTo(px + w * 0.3, y - 28); ctx.lineTo(px - w * 0.3, y - 28); ctx.fill(); }
+  ctx.fillStyle = '#d9a12a'; ctx.fillRect(px - 2, py - 150, 4, 30);
+  // the ground he bursts out of
+  const gy = VH * 0.82;
+  ctx.fillStyle = '#5f8a4e'; ctx.fillRect(0, gy, VW, VH - gy); ctx.fillStyle = '#7a5434'; ctx.fillRect(0, gy + 14, VW, VH - gy);
+  // red lanterns on a string
+  ctx.strokeStyle = '#4a2a1a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, VH * 0.08); ctx.quadraticCurveTo(VW / 2, VH * 0.2, VW, VH * 0.08); ctx.stroke();
+  for (let i = 1; i < 8; i++) { const x = i / 8 * VW, y = VH * 0.08 + Math.sin(i / 8 * Math.PI) * VH * 0.12 * 0.5 * 2 * 0.5 + 6, sw = Math.sin(t * 2 + i) * 3; ctx.fillStyle = '#d23a2a'; ctx.beginPath(); ctx.ellipse(x + sw, y + 16, 13, 17, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#ffcf4a'; ctx.fillRect(x + sw - 4, y + 32, 8, 6); }
+  // pop! he shoots up out of the hole, then lands and shrugs
+  const stageH = Math.min(VH * 0.42, VW * 0.5), k = stageH / 460;
+  const up = t < 0.9 ? Math.sin(t / 0.9 * Math.PI) * VH * 0.22 : 0;
+  ctx.fillStyle = '#2a1a10'; ctx.beginPath(); ctx.ellipse(VW / 2, gy + 6, stageH * 0.35, 12, 0, 0, 7); ctx.fill();
+  if (t < 1.4) for (let i = 0; i < 18; i++) { const a = -Math.PI * (0.1 + 0.8 * hash(i, 3)), sp = 300 + hash(i, 6) * 400; ctx.fillStyle = '#7a5434'; ctx.beginPath(); ctx.arc(VW / 2 + Math.cos(a) * sp * t, gy - Math.sin(-a) * sp * t * 0 + Math.sin(a) * sp * t + 400 * t * t, 5 + (i % 3) * 3, 0, 7); ctx.fill(); }
+  miner(VW / 2, gy + 4 - up, k, { face: t < 1.2 ? 'shocked' : 'amused', rot: t < 0.9 ? Math.sin(t * 14) * 0.15 : 0 });
+  // the cards
+  if (t > 1.5) {
+    ctx.globalAlpha = Math.min(1, (t - 1.5) * 2);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `400 ${Math.round(Math.min(54, VW * 0.08))}px Marcellus, serif`; ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(60,20,10,0.75)';
+    ctx.strokeText('You dug all the way to China!', VW / 2, VH * 0.3); ctx.fillStyle = '#ffd86a'; ctx.fillText('You dug all the way to China!', VW / 2, VH * 0.3);
+    ctx.font = `700 ${Math.round(Math.min(26, VW * 0.045))}px Inter, sans-serif`; ctx.lineWidth = 5; ctx.strokeText('Nǐ hǎo! 你好!', VW / 2, VH * 0.39); ctx.fillStyle = '#fff6e0'; ctx.fillText('Nǐ hǎo! 你好!', VW / 2, VH * 0.39);
+    if (t > 3.5) { ctx.font = `400 15px Inter, sans-serif`; ctx.fillStyle = '#3a2412'; ctx.fillText('Why dig when you can rig? · Press any button to head home', VW / 2, VH - 18); }
+    ctx.globalAlpha = 1;
+  }
 }
 
 boot();

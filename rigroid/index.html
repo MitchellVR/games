@@ -31,26 +31,26 @@ const A = window.ASSETS;           // name -> data URI
 const SHEET = window.SHEET;        // sprite name -> [x,y,w,h]
 
 // ---------- constants ----------
-const W = 60, H = 130;            // world size in tiles
+const W = 60, H = 66;            // world size in tiles
 const HUT_X = 7;                  // hut left tile
 const SPAWN_X = 14.5;
 const PW = 0.62, PH = 1.5;        // player box (tiles)
 const GRAV = 34;
 const ORES = [
   null,
-  { key: 'copper',   name: 'Copper',    value: 6,   from: 1, to: 38, w: 10 },
-  { key: 'silver',   name: 'Silver',    value: 14,  from: 2, to: 61, w: 7 },
-  { key: 'gold',     name: 'Gold',      value: 32,  from: 4, to: 88, w: 6 },
-  { key: 'amethyst', name: 'Amethyst',  value: 65,  from: 10, to: 110, w: 5 },
-  { key: 'emerald',  name: 'Emerald',   value: 120, from: 19, to: 130, w: 4 },
-  { key: 'diamond',  name: 'Diamond',   value: 240, from: 33, to: 130, w: 3 },
-  { key: 'crystal',  name: 'Starglass', value: 520, from: 55, to: 130, w: 1.5 },
+  { key: 'copper',   name: 'Copper',    value: 6,   from: 1, to: 19, w: 10 },
+  { key: 'silver',   name: 'Silver',    value: 14,  from: 1, to: 30, w: 7 },
+  { key: 'gold',     name: 'Gold',      value: 32,  from: 2, to: 44, w: 6 },
+  { key: 'amethyst', name: 'Amethyst',  value: 65,  from: 5, to: 55, w: 5 },
+  { key: 'emerald',  name: 'Emerald',   value: 120, from: 10, to: 66, w: 4 },
+  { key: 'diamond',  name: 'Diamond',   value: 240, from: 16, to: 66, w: 3 },
+  { key: 'crystal',  name: 'Starglass', value: 520, from: 28, to: 66, w: 1.5 },
 ];
 const LAYERS = [ // depth starts, texture, background, hardness
   { from: 0,   tex: 'dirt',  bg: 'dirtbg',  hard: 1.0, crumble: 0 },
-  { from: 25,  tex: 'clay',  bg: 'claybg',  hard: 1.3, crumble: 0 },
-  { from: 55,  tex: 'stone', bg: 'stonebg', hard: 1.7, crumble: 1 },
-  { from: 88,  tex: 'slate', bg: 'stonebg', hard: 2.2, crumble: 1 },
+  { from: 13,  tex: 'clay',  bg: 'claybg',  hard: 1.3, crumble: 0 },
+  { from: 28,  tex: 'stone', bg: 'stonebg', hard: 1.7, crumble: 1 },
+  { from: 44,  tex: 'slate', bg: 'stonebg', hard: 2.2, crumble: 1 },
 ];
 const UPGRADES = [
   { id: 'pick',  name: 'Rigged Pick',   icon: 'pick',    desc: l => `Digs ${[1, 1.6, 2.4, 3.4, 5][l]}x as fast`, cost: [60, 220, 650, 1900] },
@@ -146,13 +146,13 @@ function genWorld(s) {
     solid[i] = (x === 0 || x === W - 1 || y >= H - 2) ? 2 : 1;
   }
   // ore veins
-  const veins = 480;
+  const veins = 220;
   for (let v = 0; v < veins; v++) {
     // a third of the veins crowd into the first 40 rows, so the early dig is full of gems
-    let x = 1 + ((R() * (W - 2)) | 0), y = v < veins / 3 ? 2 + ((R() * 24) | 0) : 2 + ((R() * (H - 5)) | 0);
+    let x = 1 + ((R() * (W - 2)) | 0), y = v < veins / 3 ? 2 + ((R() * 12) | 0) : 2 + ((R() * (H - 5)) | 0);
     // choose ore type by depth weights
     const cand = []; let tot = 0;
-    for (let k = 1; k < ORES.length; k++) { const o = ORES[k]; if (y >= o.from && y <= o.to) { let w = o.w; if (k === 1 && y > 28) w *= 0.5; cand.push([k, w]); tot += w; } }
+    for (let k = 1; k < ORES.length; k++) { const o = ORES[k]; if (y >= o.from && y <= o.to) { let w = o.w; if (k === 1 && y > 14) w *= 0.5; cand.push([k, w]); tot += w; } }
     let r = R() * tot, kind = cand[0][0];
     for (const [k, w] of cand) { r -= w; if (r <= 0) { kind = k; break; } }
     const n = kind >= 6 ? 1 + (R() * 2 | 0) : 2 + (R() * 4 | 0);
@@ -1066,9 +1066,9 @@ function wrap(text, x, y, maxW, lh) {
 }
 function drawMap() {
   ctx.fillStyle = 'rgba(6,4,3,0.85)'; ctx.fillRect(0, 0, VW, VH);
-  const s = Math.max(1, Math.min((VW - 40) / W, (VH - 90) / (game.deepest + 20)));
-  const rows = Math.min(H, Math.ceil((VH - 90) / s));
-  const ox = (VW - W * s) / 2, oy = 70;
+  const s = Math.max(1, Math.min((VW - 40) / W, (VH - 104) / H)); // the whole (small) mine fits
+  const rows = H;
+  const ox = (VW - W * s) / 2, oy = 92;
   ctx.fillStyle = '#ffe2a0'; ctx.font = `400 26px Marcellus, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
   ctx.fillText('Map of the mine', VW / 2, 12);
   for (let y = 0; y < rows; y++) for (let x = 0; x < W; x++) {
@@ -1082,7 +1082,7 @@ function drawMap() {
   for (const sc of SECRETS) if (sc.y <= game.deepest + 6) { const f = (game.secrets || []).includes(sc.id); ctx.fillStyle = f ? '#ffd86a' : '#8a7550'; ctx.font = `800 ${Math.max(10, s * 2.2)}px Inter, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(f ? '★' : '?', ox + (sc.x + 0.5) * s, oy + (sc.y + 0.5) * s); }
   ctx.fillStyle = '#c9b48c'; ctx.font = `400 14px Inter, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(`Secrets found: ${secretsFound()} of ${SECRETS.length}`, VW / 2, 46);
   ctx.fillStyle = '#ff5f4a'; ctx.beginPath(); ctx.arc(ox + player.x * s, oy + (player.y - 0.7) * s, Math.max(3, s * 0.8), 0, 7); ctx.fill();
-  ctx.fillStyle = '#8fd0ff'; ctx.fillRect(ox + (HUT_X + 1) * s, oy - s * 3, s * 3, s * 3);
+  ctx.fillStyle = '#8fd0ff'; ctx.fillRect(ox + (HUT_X + 1) * s, oy - s * 2, s * 3, s * 2);
 }
 function drawPause() {
   ctx.fillStyle = 'rgba(8,5,3,0.7)'; ctx.fillRect(0, 0, VW, VH);
@@ -1206,25 +1206,25 @@ window.RIG = { get player() { return player; }, get game() { return game; }, get
 //  SECRETS: dig into a glowing "?" stone and the game asks... how about a different game?
 // ============================================================
 const SECRETS = [
-  { id: 'jig',  word: 'Jigroid',  depth: 4,   line: 'Dig less. Dance more.' },
-  { id: 'cig',  word: 'Cigroid',  depth: 11,  line: 'Taking five. Then another five.' },
-  { id: 'big',  word: 'Bigroid',  depth: 20,  line: 'Why dig a tunnel when you can BE the tunnel?' },
-  { id: 'pig',  word: 'Pigroid',  depth: 29,  line: 'Rooting around for truffles. Close enough.' },
-  { id: 'gig',  word: 'Gigroid',  depth: 38,  line: 'Why make video games when AI can make them for you?' },
-  { id: 'wig',  word: 'Wigroid',  depth: 51,  line: 'Hmm. Do you have this one in gold?' },
-  { id: 'twig', word: 'Twigroid', depth: 65, line: 'All that rigging and none of the lifting.' },
-  { id: 'wrig', word: 'Wrigroid', depth: 74, line: '(the silent version)' },
-  { id: 'fig',  word: 'Figroid',  depth: 81, line: 'Gems are nice. Figs are nicer.' },
-  { id: 'brig', word: 'Brigroid', depth: 91, line: 'Locked in the brig of a submarine. Still beats digging.' },
-  { id: 'frig', word: 'Frigroid', depth: 108, line: 'Too cold to dig. Way too cold.' },
-  { id: 'zig',  word: 'Zigroid',  depth: 113, line: 'Zomething different. Zokay?' },
-  { id: 'sieg', word: 'Siegfried & Roid', depth: 118, line: 'Just "straight" digging.' },
-  { id: 'dig',  word: 'Digroid',  depth: 121, line: 'Not for minors... or is that miners?' },
+  { id: 'jig',  word: 'Jigroid',  depth: 3,   line: 'Dig less. Dance more.' },
+  { id: 'cig',  word: 'Cigroid',  depth: 6,  line: 'Taking five. Then another five.' },
+  { id: 'big',  word: 'Bigroid',  depth: 10,  line: 'Why dig a tunnel when you can BE the tunnel?' },
+  { id: 'pig',  word: 'Pigroid',  depth: 14,  line: 'Rooting around for truffles. Close enough.' },
+  { id: 'gig',  word: 'Gigroid',  depth: 19,  line: 'Why make video games when AI can make them for you?' },
+  { id: 'wig',  word: 'Wigroid',  depth: 26,  line: 'Hmm. Do you have this one in gold?' },
+  { id: 'twig', word: 'Twigroid', depth: 32, line: 'All that rigging and none of the lifting.' },
+  { id: 'wrig', word: 'Wrigroid', depth: 37, line: '(the silent version)' },
+  { id: 'fig',  word: 'Figroid',  depth: 40, line: 'Gems are nice. Figs are nicer.' },
+  { id: 'brig', word: 'Brigroid', depth: 46, line: 'Locked in the brig of a submarine. Still beats digging.' },
+  { id: 'frig', word: 'Frigroid', depth: 54, line: 'Too cold to dig. Way too cold.' },
+  { id: 'zig',  word: 'Zigroid',  depth: 56, line: 'Zomething different. Zokay?' },
+  { id: 'sieg', word: 'Siegfried & Roid', depth: 59, line: 'Just "straight" digging.' },
+  { id: 'dig',  word: 'Digroid',  depth: 60, line: 'Not for minors... or is that miners?' },
 ];
 const SECRET_BASE = 50;
 function placeSecrets(R) {
   SECRETS.forEach((s, k) => {
-    const x = 4 + ((R() * (W - 8)) | 0), y = s.depth + ((R() * 4) | 0);
+    const x = 4 + ((R() * (W - 8)) | 0), y = Math.min(H - 5, s.depth + ((R() * 3) | 0));
     s.x = x; s.y = y; ore[idx(x, y)] = SECRET_BASE + k;
   });
 }

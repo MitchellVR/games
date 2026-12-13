@@ -241,9 +241,11 @@ window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; }
 
 // gamepad (standard mapping: 0 Cross, 1 Circle, 2 Square, 3 Triangle, 9 Options, 12-15 d-pad, 17 touchpad)
 let pad = { b: [], prev: [], ax: 0, ay: 0 };
+let padBlocked = false;
 function pollPad() {
   pad.prev = pad.b.slice();
-  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  let pads = [];
+  try { pads = (padBlocked || !navigator.getGamepads) ? [] : (navigator.getGamepads() || []); } catch (e) { padBlocked = true; } // some previews block controllers
   let g = null; for (const p of pads) if (p && p.connected) { g = p; break; }
   if (!g) { pad.b = []; pad.ax = pad.ay = 0; return; }
   pad.b = g.buttons.map(b => b.pressed || b.value > 0.5);

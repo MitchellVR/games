@@ -31,26 +31,26 @@ const A = window.ASSETS;           // name -> data URI
 const SHEET = window.SHEET;        // sprite name -> [x,y,w,h]
 
 // ---------- constants ----------
-const W = 60, H = 230;            // world size in tiles
+const W = 60, H = 130;            // world size in tiles
 const HUT_X = 7;                  // hut left tile
 const SPAWN_X = 14.5;
 const PW = 0.62, PH = 1.5;        // player box (tiles)
 const GRAV = 34;
 const ORES = [
   null,
-  { key: 'copper',   name: 'Copper',    value: 6,   from: 1,   to: 70,  w: 10 },
-  { key: 'silver',   name: 'Silver',    value: 14,  from: 12,  to: 110, w: 7 },
-  { key: 'gold',     name: 'Gold',      value: 32,  from: 40,  to: 160, w: 6 },
-  { key: 'amethyst', name: 'Amethyst',  value: 65,  from: 75,  to: 200, w: 5 },
-  { key: 'emerald',  name: 'Emerald',   value: 120, from: 110, to: 230, w: 4 },
-  { key: 'diamond',  name: 'Diamond',   value: 240, from: 150, to: 230, w: 3 },
-  { key: 'crystal',  name: 'Starglass', value: 520, from: 185, to: 230, w: 1.5 },
+  { key: 'copper',   name: 'Copper',    value: 6,   from: 1, to: 38, w: 10 },
+  { key: 'silver',   name: 'Silver',    value: 14,  from: 2, to: 61, w: 7 },
+  { key: 'gold',     name: 'Gold',      value: 32,  from: 4, to: 88, w: 6 },
+  { key: 'amethyst', name: 'Amethyst',  value: 65,  from: 10, to: 110, w: 5 },
+  { key: 'emerald',  name: 'Emerald',   value: 120, from: 19, to: 130, w: 4 },
+  { key: 'diamond',  name: 'Diamond',   value: 240, from: 33, to: 130, w: 3 },
+  { key: 'crystal',  name: 'Starglass', value: 520, from: 55, to: 130, w: 1.5 },
 ];
 const LAYERS = [ // depth starts, texture, background, hardness
   { from: 0,   tex: 'dirt',  bg: 'dirtbg',  hard: 1.0, crumble: 0 },
-  { from: 45,  tex: 'clay',  bg: 'claybg',  hard: 1.3, crumble: 0 },
-  { from: 100, tex: 'stone', bg: 'stonebg', hard: 1.7, crumble: 1 },
-  { from: 160, tex: 'slate', bg: 'stonebg', hard: 2.2, crumble: 1 },
+  { from: 25,  tex: 'clay',  bg: 'claybg',  hard: 1.3, crumble: 0 },
+  { from: 55,  tex: 'stone', bg: 'stonebg', hard: 1.7, crumble: 1 },
+  { from: 88,  tex: 'slate', bg: 'stonebg', hard: 2.2, crumble: 1 },
 ];
 const UPGRADES = [
   { id: 'pick',  name: 'Rigged Pick',   icon: 'pick',    desc: l => `Digs ${[1, 1.6, 2.4, 3.4, 5][l]}x as fast`, cost: [60, 220, 650, 1900] },
@@ -146,12 +146,13 @@ function genWorld(s) {
     solid[i] = (x === 0 || x === W - 1 || y >= H - 2) ? 2 : 1;
   }
   // ore veins
-  const veins = 640;
+  const veins = 480;
   for (let v = 0; v < veins; v++) {
-    let x = 1 + ((R() * (W - 2)) | 0), y = 2 + ((R() * (H - 5)) | 0);
+    // a third of the veins crowd into the first 40 rows, so the early dig is full of gems
+    let x = 1 + ((R() * (W - 2)) | 0), y = v < veins / 3 ? 2 + ((R() * 24) | 0) : 2 + ((R() * (H - 5)) | 0);
     // choose ore type by depth weights
     const cand = []; let tot = 0;
-    for (let k = 1; k < ORES.length; k++) { const o = ORES[k]; if (y >= o.from && y <= o.to) { let w = o.w; if (k === 1 && y > 50) w *= 0.5; cand.push([k, w]); tot += w; } }
+    for (let k = 1; k < ORES.length; k++) { const o = ORES[k]; if (y >= o.from && y <= o.to) { let w = o.w; if (k === 1 && y > 28) w *= 0.5; cand.push([k, w]); tot += w; } }
     let r = R() * tot, kind = cand[0][0];
     for (const [k, w] of cand) { r -= w; if (r <= 0) { kind = k; break; } }
     const n = kind >= 6 ? 1 + (R() * 2 | 0) : 2 + (R() * 4 | 0);
@@ -410,7 +411,7 @@ function pluck(x, y) {
   if (x <= 0 || x >= W - 1 || y < 0 || y >= H - 2) return;
   const i = idx(x, y);
   if (!solid[i] || !ore[i]) return;
-  if (ore[i] === 99) return; // the heart must be dug
+  // the heart is plucked too: passing by it is enough (rigged)
   if (collect(ore[i], x, y)) { ore[i] = 0; touched[i] = 2; sparkle(x, y); }
 }
 function sparkle(x, y) { for (let i = 0; i < 6; i++) particles.push({ x: x + 0.5, y: y + 0.5, vx: (Math.random() - 0.5) * 4, vy: (Math.random() - 0.5) * 4, t: 0.5, c: '#fff6c8', s: 0.05, glow: true }); }
@@ -462,7 +463,7 @@ function digTargets() {
   const cur = Math.floor(p.x);
   const lead = cur + f;
   // on the surface there is nothing to dig across, so it heads down on its own
-  const v = held('down') ? 1 : held('up') ? -1 : (p.y < CRUST + 1.5 ? 1 : 0);
+  const v = (held('down') && !downDone()) ? 1 : held('up') ? -1 : (p.y < CRUST + 1.5 ? 1 : 0);
   let list;
   if (v > 0) list = [[lead, head], [lead, feet], [lead, feet + 1]];
   else if (v < 0) list = [[cur, head - 1], [lead, head - 1], [lead, head]];
@@ -470,17 +471,22 @@ function digTargets() {
   return { list, lead, cur, feet, head, v };
 }
 // tuned so a tunnel all the way across the mine takes about 10 seconds, at any depth
-function digTime(x, y) { return 0.028 * (0.85 + 0.15 * layerAt(y, x).hard) / PICK[game.up.pick]; }
+function digTime(x, y) { return 0.0135 * (0.85 + 0.15 * layerAt(y, x).hard) / PICK[game.up.pick]; }
 let autoWalk = 0;
+// digging down stops after 2 rows per press, so you never overdig
+let downAnchor = null;
+function downDone() { return downAnchor != null && Math.floor(player.y - 1e-3) - downAnchor >= 2; }
 let digDown = false;
 let climbing = false;
 let vaultT = 0;
 let vaultLock = 0;
 function updateDig(dt) {
   autoWalk = 0; digDown = false;
+  if (!(held('dig') && held('down'))) downAnchor = null;
+  else if (downAnchor == null && player.ground) downAnchor = Math.floor(player.y - 1e-3);
   if (!held('dig')) { digT.key = -1; return false; }
   const p = player;
-  digDown = held('down') || (!held('up') && p.y < CRUST + 1.99);
+  digDown = (held('down') && !downDone()) || (!held('up') && p.y < CRUST + 1.99);
   if (!p.ground) return true;
   // rigged: on the surface, holding dig walks you to the nearest opening and drops you in
   if (p.y < 0.5 && !held('up')) {
@@ -513,14 +519,17 @@ function updateDig(dt) {
   }
   if (!breakable(tgt[0], tgt[1])) {
     if (hintT <= 0) {
-      if (tgt[1] < FOUND_DEPTH && tgt[0] >= FOUND_X0 && tgt[0] <= FOUND_X1) say('Not under the assay office! That foundation stays put.', 3);
+      if (tgt[1] < FOUND_DEPTH && tgt[0] >= FOUND_X0 && tgt[0] <= FOUND_X1) say('Not under the Jassay! That foundation stays put.', 3);
       else if (tgt[1] < CRUST) say(p.y < 0.5 ? 'The top layer is too hard. Drop in through one of the 4 openings.' : 'The top layer is too hard to dig. Climb out along either outer wall.', 4);
       else if (tgt[1] >= H - 2) say('That is the bottom of the mine.');
       else if (v > 0) { say('Wall reached, turning around.'); }
+      else if (tgt[0] === 0 || tgt[0] === W - 1) say(`Outer wall! Hold ${btn('jump')} against it to climb out.`, 4);
       else say(`Can't dig any further this way. Hold ${btn('down')} + ${btn('dig')} to dig down, or turn around.`, 4.5);
       hintT = 3;
     }
     if (v > 0 && (tgt[0] === 0 || tgt[0] === W - 1 || (tgt[0] >= FOUND_X0 && tgt[0] <= FOUND_X1 && tgt[1] < FOUND_DEPTH))) { p.face = -p.face; }
+    // snug up against the outer wall instead of stopping a step short
+    if (v === 0 && (tgt[0] === 0 || tgt[0] === W - 1)) autoWalk = p.face;
     digT.key = -1; return true;
   }
   const key = idx(tgt[0], tgt[1]);
@@ -528,7 +537,16 @@ function updateDig(dt) {
   digT.p += dt;
   swingT += dt;
   if (swingT > 0.12) { swingT = 0; play('hit_' + (layerAt(tgt[1], tgt[0]).crumble ? 1 : 0), 0.35, { gap: 0.08 }); }
-  if (digT.p >= digTime(tgt[0], tgt[1])) { breakTile(tgt[0], tgt[1]); digT.key = -1; shake = Math.max(shake, 0.05); }
+  if (digT.p >= digTime(tgt[0], tgt[1])) {
+    let left = digT.p - digTime(tgt[0], tgt[1]);
+    breakTile(tgt[0], tgt[1]); digT.key = -1; shake = Math.max(shake, 0.05);
+    // leftover time carries into the next tile of this column, so fast picks aren't held back by the frame rate
+    for (const [x, y] of list) {
+      if (!isSolid(x, y) || !breakable(x, y)) continue;
+      const need = digTime(x, y); if (left < need) { digT.key = idx(x, y); digT.p = left; break; }
+      left -= need; breakTile(x, y);
+    }
+  }
   return true;
 }
 
@@ -572,7 +590,7 @@ function updatePlay(dt) {
   if (digging && !autoWalk && p.ground) p.vx = 0;
   if (digging && autoWalk && autoWalk !== p.face && !digDown) dir = 0;
   if (digging && !autoWalk && p.ground) dir = 0;
-  const speed = 4.4 * (1 + game.up.boots * 0.15) * (digging && autoWalk ? 2 : 1);
+  const speed = 4.4 * (1 + game.up.boots * 0.15) * (digging && autoWalk ? 3.3 : 1);
   if (vaultT > 0) { vaultT -= dt; dir = 0; }
   // after a vault, ignore the direction you were climbing until you let go of it
   if (vaultLock) { if ((vaultLock < 0 && held('left')) || (vaultLock > 0 && held('right'))) { if (dir === vaultLock) dir = 0; } else vaultLock = 0; }
@@ -593,6 +611,9 @@ function updatePlay(dt) {
     const outer = wallCol <= 0 || wallCol >= W - 1;
     if (outer && (held('jump') || held('up')) && boxHits(p.x + side * 0.1, p.y - 0.05)) {
       p.vy = -6; climbing = true; p.face = side;
+      // rigged: dirt above you on the climb just gives way
+      const l = Math.floor(p.x - PW / 2 + 1e-4), r = Math.floor(p.x + PW / 2 - 1e-4), t = Math.floor(p.y - PH - 0.08);
+      for (let tx = l; tx <= r; tx++) for (const ty of [t, t - 1]) if (breakable(tx, ty)) breakTile(tx, ty);
       play('step_0', 0.25, { gap: 0.18 });
       // at the top, vault over the opening onto solid ground
       if (p.y < 0.45) { p.vy = -8; p.vx = -side * 8; p.face = -side; climbing = false; vaultT = 0.6; vaultLock = side; play('jump', 0.45); }
@@ -815,6 +836,11 @@ function drawHut() {
   const s = SHEET.hut; const w = T * 5.4, h = w * s[3] / s[2];
   const x = (HUT_X - camX) * T, y = (0 - camY) * T - h + T * 0.12;
   spr('hut', x, y, w, h);
+  // repaint the sign: it's the Jassay now
+  const k = w / s[2];
+  ctx.fillStyle = 'rgb(53,37,26)'; ctx.fillRect(x + 69.5 * k, y + 72.5 * k, 77 * k, 14.5 * k);
+  ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgb(214,182,112)';
+  ctx.font = `400 ${Math.max(8, 13 * k)}px Marcellus, serif`; ctx.fillText('JASSAY', x + 108 * k, y + 80.5 * k); ctx.restore();
   spr('board', x + w + T * 0.1, (0 - camY) * T - T * 1.5, T * 1.25, T * 1.4);
   if (atHut && state === 'play') {
     const bob = Math.sin(performance.now() / 250) * 3;
@@ -1002,7 +1028,7 @@ function drawShop() {
   }
   const lx = px + 30 + portW, lw = pw - portW - 50;
   ctx.fillStyle = '#ffe2a0'; ctx.font = `400 ${wide ? 34 : 26}px Marcellus, serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-  ctx.fillText('The Assay Shop', lx, py + 20);
+  ctx.fillText('The Jassay Shop', lx, py + 20);
   ctx.font = `700 18px Inter, sans-serif`; ctx.fillStyle = '#ffd86a'; ctx.textAlign = 'right';
   ctx.fillText('$' + game.money.toLocaleString(), lx + lw, py + 30);
   shopRects = [];
@@ -1082,8 +1108,8 @@ function drawTitle(t) {
   ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.strokeText('Why dig when you can rig?', VW / 2, VH * 0.12 + lh + 20);
   ctx.fillStyle = '#25324a'; ctx.fillText('Why dig when you can rig?', VW / 2, VH * 0.12 + lh + 20);
   ctx.font = `700 ${Math.round(Math.min(17, VW * 0.034))}px Inter, sans-serif`;
-  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.strokeText("A game that's won in 20 minutes or less. Guaranteed!", VW / 2, VH * 0.12 + lh + 46);
-  ctx.fillStyle = '#7a1f12'; ctx.fillText("A game that's won in 20 minutes or less. Guaranteed!", VW / 2, VH * 0.12 + lh + 46);
+  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.strokeText("A game that's won in 10 minutes or less. Guaranteed!", VW / 2, VH * 0.12 + lh + 46);
+  ctx.fillStyle = '#7a1f12'; ctx.fillText("A game that's won in 10 minutes or less. Guaranteed!", VW / 2, VH * 0.12 + lh + 46);
   drawShrug(t, lh);
   titleRects = [];
   const bw = Math.min(380, VW - 40), bh = Math.min(54, VH * 0.075);
@@ -1180,20 +1206,20 @@ window.RIG = { get player() { return player; }, get game() { return game; }, get
 //  SECRETS: dig into a glowing "?" stone and the game asks... how about a different game?
 // ============================================================
 const SECRETS = [
-  { id: 'jig',  word: 'Jigroid',  depth: 7,   line: 'Dig less. Dance more.' },
-  { id: 'cig',  word: 'Cigroid',  depth: 20,  line: 'Taking five. Then another five.' },
-  { id: 'big',  word: 'Bigroid',  depth: 36,  line: 'Why dig a tunnel when you can BE the tunnel?' },
-  { id: 'pig',  word: 'Pigroid',  depth: 52,  line: 'Rooting around for truffles. Close enough.' },
-  { id: 'gig',  word: 'Gigroid',  depth: 70,  line: 'Why make video games when AI can make them for you?' },
-  { id: 'wig',  word: 'Wigroid',  depth: 92,  line: 'Hmm. Do you have this one in gold?' },
-  { id: 'twig', word: 'Twigroid', depth: 118, line: 'All that rigging and none of the lifting.' },
-  { id: 'wrig', word: 'Wrigroid', depth: 134, line: '(the silent version)' },
-  { id: 'fig',  word: 'Figroid',  depth: 148, line: 'Gems are nice. Figs are nicer.' },
-  { id: 'brig', word: 'Brigroid', depth: 166, line: 'Locked in the brig of a submarine. Still beats digging.' },
-  { id: 'frig', word: 'Frigroid', depth: 196, line: 'Too cold to dig. Way too cold.' },
-  { id: 'zig',  word: 'Zigroid',  depth: 206, line: 'Zomething different. Zokay?' },
-  { id: 'sieg', word: 'Siegfried & Roid', depth: 214, line: 'Just "straight" digging.' },
-  { id: 'dig',  word: 'Digroid',  depth: 220, line: 'Not for minors... or is that miners?' },
+  { id: 'jig',  word: 'Jigroid',  depth: 4,   line: 'Dig less. Dance more.' },
+  { id: 'cig',  word: 'Cigroid',  depth: 11,  line: 'Taking five. Then another five.' },
+  { id: 'big',  word: 'Bigroid',  depth: 20,  line: 'Why dig a tunnel when you can BE the tunnel?' },
+  { id: 'pig',  word: 'Pigroid',  depth: 29,  line: 'Rooting around for truffles. Close enough.' },
+  { id: 'gig',  word: 'Gigroid',  depth: 38,  line: 'Why make video games when AI can make them for you?' },
+  { id: 'wig',  word: 'Wigroid',  depth: 51,  line: 'Hmm. Do you have this one in gold?' },
+  { id: 'twig', word: 'Twigroid', depth: 65, line: 'All that rigging and none of the lifting.' },
+  { id: 'wrig', word: 'Wrigroid', depth: 74, line: '(the silent version)' },
+  { id: 'fig',  word: 'Figroid',  depth: 81, line: 'Gems are nice. Figs are nicer.' },
+  { id: 'brig', word: 'Brigroid', depth: 91, line: 'Locked in the brig of a submarine. Still beats digging.' },
+  { id: 'frig', word: 'Frigroid', depth: 108, line: 'Too cold to dig. Way too cold.' },
+  { id: 'zig',  word: 'Zigroid',  depth: 113, line: 'Zomething different. Zokay?' },
+  { id: 'sieg', word: 'Siegfried & Roid', depth: 118, line: 'Just "straight" digging.' },
+  { id: 'dig',  word: 'Digroid',  depth: 121, line: 'Not for minors... or is that miners?' },
 ];
 const SECRET_BASE = 50;
 function placeSecrets(R) {

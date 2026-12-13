@@ -471,7 +471,7 @@ function digTargets() {
   return { list, lead, cur, feet, head, v };
 }
 // tuned so a tunnel all the way across the mine takes about 10 seconds, at any depth
-function digTime(x, y) { return 0.0135 * (0.85 + 0.15 * layerAt(y, x).hard) / PICK[game.up.pick]; }
+function digTime(x, y) { return 0.008 * (0.85 + 0.15 * layerAt(y, x).hard) / PICK[game.up.pick]; }
 let autoWalk = 0;
 // digging down stops after 2 rows per press, so you never overdig
 let downAnchor = null;
@@ -517,6 +517,8 @@ function updateDig(dt) {
     autoWalk = p.face;
     return true;
   }
+  // going down beside something that can't be dug (the hard top layer, the foundation): just dig straight down instead
+  if (!breakable(tgt[0], tgt[1]) && v > 0 && breakable(cur, feet + 1)) tgt = [cur, feet + 1];
   if (!breakable(tgt[0], tgt[1])) {
     if (hintT <= 0) {
       if (tgt[1] < FOUND_DEPTH && tgt[0] >= FOUND_X0 && tgt[0] <= FOUND_X1) say('Not under the Jassay! That foundation stays put.', 3);
@@ -590,7 +592,7 @@ function updatePlay(dt) {
   if (digging && !autoWalk && p.ground) p.vx = 0;
   if (digging && autoWalk && autoWalk !== p.face && !digDown) dir = 0;
   if (digging && !autoWalk && p.ground) dir = 0;
-  const speed = 4.4 * (1 + game.up.boots * 0.15) * (digging && autoWalk ? 3.3 : 1);
+  const speed = 4.4 * (1 + game.up.boots * 0.15) * (digging && autoWalk ? 5.6 : 1);
   if (vaultT > 0) { vaultT -= dt; dir = 0; }
   // after a vault, ignore the direction you were climbing until you let go of it
   if (vaultLock) { if ((vaultLock < 0 && held('left')) || (vaultLock > 0 && held('right'))) { if (dir === vaultLock) dir = 0; } else vaultLock = 0; }
@@ -663,6 +665,7 @@ function sellAll() {
 }
 function arriveHut() {
   if (game.bag.length) { startSell(); return; }
+  if (game.heart && !game.won) { winGame(); return; }
   say(`Press ${btn('shop')} to visit the shop.`, 3);
   saveGame();
 }
@@ -1146,20 +1149,52 @@ function drawShrug(t, lh) {
   ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(0, -h * 0.02, w * 0.33, h * 0.035, 0, 0, 7); ctx.fill();
   ctx.drawImage(im, -w / 2, -h, w, h); ctx.restore();
 }
+// the Heart is only half of it: the real win is hauling it all back to the Jassay
+function winGame() { game.won = true; state = 'ending'; endT = 0; saveGame(); play('relic_0_0', 0.9); }
 function drawEnding() {
+  if (!game.won) { drawHeartFound(); return; }
   const k = Math.min(1, endT / 1.5);
   ctx.fillStyle = `rgba(8,6,4,${0.82 * k})`; ctx.fillRect(0, 0, VW, VH);
   ctx.globalAlpha = k;
   sprFit('crystal0', VW / 2, VH * 0.28, Math.min(VW, VH) * 0.22);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = '#ffe2a0'; ctx.font = `400 ${Math.round(Math.min(46, VW * 0.08))}px Marcellus, serif`;
-  ctx.fillText('You found the Heart of the Mine', VW / 2, VH * 0.48);
+  ctx.fillText('Rigroid: complete!', VW / 2, VH * 0.48);
   ctx.fillStyle = '#f2dfb5'; ctx.font = `400 18px Inter, sans-serif`;
   const mins = Math.round(game.time / 60);
   ctx.fillText(`${game.sold} finds sold · $${game.money.toLocaleString()} in your pocket · ${mins} minute${mins === 1 ? '' : 's'}`, VW / 2, VH * 0.56);
   ctx.fillText('Why dig when you can rig?', VW / 2, VH * 0.62);
   ctx.fillStyle = '#c9b48c'; ctx.font = `400 15px Inter, sans-serif`; ctx.fillText('Digroid by JBWorks · Rigroid rigged by Mitchell', VW / 2, VH * 0.67);
   if (endT > 2) { ctx.fillStyle = '#c9b48c'; ctx.font = `400 14px Inter, sans-serif`; ctx.fillText('Press any button to keep digging', VW / 2, VH * 0.74); }
+  ctx.globalAlpha = 1;
+}
+function drawHeartReminder() {
+  if (!game || !game.heart || game.won || state !== 'play') return;
+  const txt = 'You have the Heart! Bring it all back to the Jassay. More awaits there.';
+  ctx.font = `700 ${Math.round(Math.min(16, VW * 0.032))}px Inter, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const w = ctx.measureText(txt).width + 30, y = Math.max(78, Math.min(96, VH * 0.12));
+  const a = 0.75 + Math.sin(performance.now() / 300) * 0.2;
+  roundRect(VW / 2 - w / 2, y - 16, w, 32, 12, `rgba(40,26,14,${a})`, '#ffd86a');
+  ctx.fillStyle = '#ffe2a0'; ctx.fillText(txt, VW / 2, y + 1);
+}
+function drawHeartFound() {
+  const k = Math.min(1, endT / 1.5);
+  ctx.fillStyle = `rgba(8,6,4,${0.82 * k})`; ctx.fillRect(0, 0, VW, VH);
+  ctx.globalAlpha = k;
+  sprFit('crystal0', VW / 2, VH * 0.26, Math.min(VW, VH) * 0.2 * (1 + Math.sin(endT * 3) * 0.04));
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffe2a0'; ctx.font = `400 ${Math.round(Math.min(46, VW * 0.075))}px Marcellus, serif`;
+  ctx.fillText('You found the Heart of the Mine!', VW / 2, VH * 0.46);
+  ctx.fillStyle = '#fff1d2'; ctx.font = `700 ${Math.round(Math.min(24, VW * 0.045))}px Inter, sans-serif`;
+  ctx.fillText('Now haul it all back to the Jassay.', VW / 2, VH * 0.55);
+  ctx.fillStyle = '#ffd86a'; ctx.font = `400 ${Math.round(Math.min(30, VW * 0.055))}px Marcellus, serif`;
+  ctx.fillText('More awaits there...', VW / 2, VH * 0.62);
+  // the little Jassay, with an arrow bobbing over it
+  const s = SHEET.hut, hw = Math.min(160, VW * 0.3), hh = hw * s[3] / s[2], hy = VH * 0.68;
+  spr('hut', VW / 2 - hw / 2, hy, hw, hh);
+  const bob = Math.sin(endT * 5) * 6; ctx.fillStyle = '#ffd86a';
+  ctx.beginPath(); ctx.moveTo(VW / 2, hy - 4 + bob); ctx.lineTo(VW / 2 - 14, hy - 24 + bob); ctx.lineTo(VW / 2 + 14, hy - 24 + bob); ctx.closePath(); ctx.fill();
+  if (endT > 2) { ctx.fillStyle = '#c9b48c'; ctx.font = `400 14px Inter, sans-serif`; ctx.fillText(`Climb out along an outer wall, or ride up from the pause menu (${btn('menu')}). Press any button.`, VW / 2, Math.min(VH - 18, hy + hh + 22)); }
   ctx.globalAlpha = 1;
 }
 
@@ -1172,7 +1207,7 @@ function render(t) {
   drawSky(); drawHills(); drawWorld(); drawHut(); drawParticles(); drawPlayer(); drawFlyers();
   ctx.restore();
   drawDarkness();
-  drawHUD(); drawTouch();
+  drawHUD(); drawHeartReminder(); drawTouch();
   if (state === 'shop') drawShop();
   if (state === 'map') drawMap();
   if (state === 'pause') drawPause();
@@ -1207,18 +1242,16 @@ window.RIG = { get player() { return player; }, get game() { return game; }, get
 // ============================================================
 const SECRETS = [
   { id: 'jig',  word: 'Jigroid',  depth: 3,   line: 'Dig less. Dance more.' },
-  { id: 'cig',  word: 'Cigroid',  depth: 6,  line: 'Taking five. Then another five.' },
-  { id: 'big',  word: 'Bigroid',  depth: 10,  line: 'Why dig a tunnel when you can BE the tunnel?' },
-  { id: 'pig',  word: 'Pigroid',  depth: 14,  line: 'Rooting around for truffles. Close enough.' },
-  { id: 'gig',  word: 'Gigroid',  depth: 19,  line: 'Why make video games when AI can make them for you?' },
-  { id: 'wig',  word: 'Wigroid',  depth: 26,  line: 'Hmm. Do you have this one in gold?' },
-  { id: 'twig', word: 'Twigroid', depth: 32, line: 'All that rigging and none of the lifting.' },
-  { id: 'wrig', word: 'Wrigroid', depth: 37, line: '(the silent version)' },
-  { id: 'fig',  word: 'Figroid',  depth: 40, line: 'Gems are nice. Figs are nicer.' },
-  { id: 'brig', word: 'Brigroid', depth: 46, line: 'Locked in the brig of a submarine. Still beats digging.' },
-  { id: 'frig', word: 'Frigroid', depth: 54, line: 'Too cold to dig. Way too cold.' },
-  { id: 'zig',  word: 'Zigroid',  depth: 56, line: 'Zomething different. Zokay?' },
-  { id: 'sieg', word: 'Siegfried & Roid', depth: 59, line: 'Just "straight" digging.' },
+  { id: 'cig',  word: 'Cigroid',  depth: 8,  line: 'Taking five. Then another five.' },
+  { id: 'big',  word: 'Bigroid',  depth: 13,  line: 'Why dig a tunnel when you can BE the tunnel?' },
+  { id: 'pig',  word: 'Pigroid',  depth: 18,  line: 'Rooting around for truffles. Close enough.' },
+  { id: 'gig',  word: 'Gigroid',  depth: 23,  line: 'Why make video games when AI can make them for you?' },
+  { id: 'wig',  word: 'Wigroid',  depth: 28,  line: 'Hmm. Do you have this one in gold?' },
+  { id: 'wrig', word: 'Wrigroid', depth: 33, line: '(the silent version)' },
+  { id: 'fig',  word: 'Figroid',  depth: 38, line: 'Gems are nice. Figs are nicer.' },
+  { id: 'brig', word: 'Brigroid', depth: 43, line: 'Difficult to dig through water.' },
+  { id: 'zig',  word: 'Zigroid',  depth: 48, line: 'Zomething different. Zokay?' },
+  { id: 'sieg', word: 'Siegfried & Roid', depth: 54, line: 'Just "straight" digging.' },
   { id: 'dig',  word: 'Digroid',  depth: 60, line: 'Not for minors... or is that miners?' },
 ];
 const SECRET_BASE = 50;
@@ -1534,16 +1567,34 @@ SCENES.wrig = function (t, cx, base, k) {
   miner(x, base, k, { rot: Math.sin(t * 9) * 0.08, dy: -Math.abs(Math.sin(t * 9)) * 18 * k, flip: Math.cos(t * 1.6) < 0 });
 };
 SCENES.zig = function (t, cx, base, k) {
-  const path = u => { const seg = Math.floor(u), f = u - seg; const xa = (seg % 2 ? 1 : -1) * 0.3, xb = -xa; return [VW / 2 + (xa + (xb - xa) * f) * VW, VH * 0.12 + (u % 4) / 4 * VH * 0.5]; };
-  ctx.strokeStyle = '#ffd86a'; ctx.lineWidth = 6 * k; ctx.beginPath();
-  for (let u = Math.max(0, t * 1.5 - 3); u <= t * 1.5; u += 0.05) { const [px, py] = path(u); ctx.lineTo(px, py); }
-  ctx.stroke();
-  const [px, py] = path(t * 1.5), kk = k * 0.55;
-  miner(px, py + 230 * kk, kk, { rot: Math.sin(t * 10) * 0.3 });
-  ctx.font = `800 ${Math.round(60 * k)}px Marcellus, serif`; ctx.textAlign = 'center';
-  for (let i = 0; i < 9; i++) { const ph = (t * 0.4 + i / 9) % 1; ctx.globalAlpha = Math.sin(ph * Math.PI); ctx.fillStyle = ['#ffd86a', '#7fe3ff', '#ff8ad8'][i % 3]; ctx.fillText('Z', (hash(i, 3) * 0.9 + 0.05) * VW, VH * 0.8 - ph * VH * 0.7); }
+  // he cracks open a can of Z and drinks it. Zomething different.
+  ctx.fillStyle = '#1d2a3a'; ctx.fillRect(0, 0, VW, base); ctx.fillStyle = '#2b2018'; ctx.fillRect(0, base, VW, VH - base);
+  ctx.font = `800 ${Math.round(60 * k)}px Marcellus, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (let i = 0; i < 9; i++) { const ph = (t * 0.4 + i / 9) % 1; ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.8; ctx.fillStyle = ['#ffd86a', '#7fe3ff', '#ff8ad8'][i % 3]; ctx.fillText('Z', (hash(i, 3) * 0.9 + 0.05) * VW, VH * 0.8 - ph * VH * 0.7); }
   ctx.globalAlpha = 1;
-  play('swing', 0.3, { dry: 1, gap: 0.66 });
+  const cyc = (t + 0.6) % 2.6, sm = x => x * x * (3 - 2 * x);
+  const lift = cyc < 0.5 ? sm(cyc / 0.5) : cyc < 1.6 ? 1 : cyc < 2.1 ? 1 - sm((cyc - 1.6) / 0.5) : 0;
+  const sipping = lift > 0.8;
+  miner(cx, base, k, {
+    face: sipping ? 'pleased' : 'amused',
+    rot: sipping ? -0.03 : Math.sin(t * 3) * 0.02,
+    after() {
+      // the can travels from his open hand up to his mouth and tips back
+      const [hx, hy] = U(k, 338, 214), [mx, my] = U(k, 232, 176);
+      const x = hx + (mx - hx) * lift, y = hy + (my - hy) * lift;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(-lift * 1.9);
+      const w = 44 * k, h = 76 * k;
+      ctx.lineWidth = 5 * k; ctx.strokeStyle = '#2a1a12';
+      const g = ctx.createLinearGradient(-w / 2, 0, w / 2, 0); g.addColorStop(0, '#2aa58f'); g.addColorStop(0.45, '#7ff0d8'); g.addColorStop(1, '#1d7f6d');
+      roundRect(-w / 2, -h / 2, w, h, 6 * k, null, null); ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 5 * k; ctx.strokeStyle = '#2a1a12'; ctx.stroke();
+      ctx.fillStyle = '#d9dde2'; ctx.fillRect(-w / 2 + 3 * k, -h / 2 + 2 * k, w - 6 * k, 6 * k); ctx.fillRect(-w / 2 + 3 * k, h / 2 - 8 * k, w - 6 * k, 6 * k);
+      ctx.fillStyle = '#fff6c8'; ctx.font = `800 ${Math.round(40 * k)}px Marcellus, serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("Z", 0, 4 * k);
+      ctx.restore();
+      // fizz while he drinks
+      if (sipping) for (let i = 0; i < 6; i++) { const ph = (t * 1.8 + i / 6) % 1; ctx.fillStyle = `rgba(200,255,240,${1 - ph})`; ctx.beginPath(); ctx.arc(mx + 18 * k + Math.sin(i * 3 + t * 5) * 10 * k, my - 30 * k - ph * 60 * k, (3 + i % 3) * k, 0, 7); ctx.fill(); }
+    }
+  });
+  if (cyc > 0.5 && cyc < 0.6) play('collect_0', 0.3, { gap: 2 });
 };
 SCENES.sieg = function (t, cx, base, k) {
   // a Vegas magic act: spotlight, top hat, wand, sparkles, and one perfectly straight tunnel
@@ -1614,6 +1665,7 @@ function finishSell() {
   sell = null; state = 'play';
   say(`Sold ${n} find${n > 1 ? 's' : ''} for $${tot.toLocaleString()}. Press ${btn('shop')} to shop.`, 4);
   saveGame();
+  if (game.heart && !game.won) winGame();
 }
 function updateSell(dt) {
   sell.t += dt;

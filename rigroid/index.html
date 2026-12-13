@@ -71,7 +71,7 @@ function resize() {
   VW = window.innerWidth; VH = window.innerHeight;
   cv.width = Math.round(VW * DPR); cv.height = Math.round(VH * DPR);
   cv.style.width = VW + 'px'; cv.style.height = VH + 'px';
-  T = Math.max(26, Math.min(64, Math.min(VH / 13, VW / 11)));
+  T = Math.max(22, Math.min(64, Math.min(VH / 13, VW / 15))); // phones see more of the mine
   dark.width = cv.width; dark.height = cv.height;
 }
 const dark = document.createElement('canvas');
@@ -261,12 +261,23 @@ window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; }
 
 // gamepad (standard mapping: 0 Cross, 1 Circle, 2 Square, 3 Triangle, 9 Options, 12-15 d-pad, 17 touchpad)
 let pad = { b: [], prev: [], ax: 0, ay: 0 };
-let padBlocked = false;
+let padBlocked = false, padRetry = 0;
 function pollPad() {
   pad.prev = pad.b.slice();
   let pads = [];
-  try { pads = (padBlocked || !navigator.getGamepads) ? [] : (navigator.getGamepads() || []); } catch (e) { padBlocked = true; } // some previews block controllers
-  let g = null; for (const p of pads) if (p && p.connected) { g = p; break; }
+  padRetry -= 1;
+  if (!padBlocked || padRetry <= 0) {
+    try { pads = navigator.getGamepads ? (navigator.getGamepads() || []) : []; if (padBlocked) { padBlocked = false; } }
+    catch (e) { padBlocked = true; padRetry = 120; } // some previews block controllers
+  }
+  // prefer the controller being pressed (a virtual/overlay pad can sit in slot 0)
+  let g = null, best = -1;
+  for (const p of pads) {
+    if (!p || !p.connected) continue;
+    const active = p.buttons.some(b => b && (b.pressed || b.value > 0.5)) || p.axes.slice(0, 2).some(a => Math.abs(a) > 0.5);
+    const score = (active ? 2 : 0) + (p.id === pad.id ? 1 : 0);
+    if (score > best) { best = score; g = p; }
+  }
   if (!g) { if (pad.id) say('Controller disconnected', 2.5); pad.id = null; pad.b = []; pad.ax = pad.ay = 0; return; }
   let raw = g.buttons.map(b => !!b && (b.pressed || b.value > 0.5));
   if (g.mapping !== 'standard') {
@@ -282,7 +293,7 @@ function pollPad() {
     raw = r;
   }
   pad.b = raw;
-  if (!pad.id) { pad.id = g.id; say('Controller connected', 2.5); }
+  if (pad.id !== g.id) { if (!pad.id) say('Controller connected', 2.5); pad.id = g.id; }
   pad.ax = Math.abs(g.axes[0]) > 0.35 ? g.axes[0] : 0;
   pad.ay = Math.abs(g.axes[1]) > 0.45 ? g.axes[1] : 0;
   if (pad.b.some(Boolean) || pad.ax || pad.ay) { if (lastInput !== 'pad') lastInput = 'pad'; initAudio(); }
@@ -293,7 +304,7 @@ function padHit(b) { return !!pad.b[b] && !pad.prev[b]; }
 
 // touch controls
 const touch = { left: false, right: false, up: false, down: false, jump: false, dig: false, hit: {} };
-let touchMode = false;
+let touchMode = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches) || ('ontouchstart' in window && navigator.maxTouchPoints > 0 && !matchMedia('(pointer: fine)').matches);
 const TB = {}; // button rects (css px)
 function layoutTouch() {
   const s = Math.max(54, Math.min(84, Math.min(VW, VH) * 0.13)), m = 14;
@@ -471,6 +482,18 @@ function updateDig(dt) {
   const p = player;
   digDown = held('down') || (!held('up') && p.y < CRUST + 1.99);
   if (!p.ground) return true;
+  // rigged: on the surface, holding dig walks you to the nearest opening and drops you in
+  if (p.y < 0.5 && !held('up')) {
+    const want = held('left') ? -1 : held('right') ? 1 : 0;
+    let best = null, bd = 1e9;
+    for (const [a, b] of OPENINGS) {
+      const c = (a + b) / 2 + 0.5, d = c - p.x;
+      if (want && Math.sign(d) !== want && Math.abs(d) > 0.6) continue;
+      if (Math.abs(d) < bd) { bd = Math.abs(d); best = c; }
+    }
+    const col = Math.floor(p.x);
+    if (best != null && isSolid(col, 1) && isSolid(col, 0)) { p.face = best > p.x ? 1 : -1; autoWalk = p.face; digDown = true; return true; }
+  }
   const { list, lead, cur, feet, head, v } = digTargets();
   // going down: if the floor under us is already dug, just keep walking and drop onto the next step
   digDown = v > 0;
@@ -1077,7 +1100,9 @@ function drawTitle(t) {
   }
   if (VH < 460) { ctx.font = `400 11px Inter, sans-serif`; ctx.fillStyle = 'rgba(255,245,225,0.8)'; ctx.textAlign = 'left'; ctx.fillText('Digroid by JBWorks', 8, VH - 10); return; }
   ctx.font = `400 13px Inter, sans-serif`; ctx.fillStyle = 'rgba(255,245,225,0.85)';
-  const hint = lastInput === 'pad' ? 'Controller ready: d-pad to choose, ✕ to start' : touchMode ? 'Tap a save to start' : 'W/S to choose, Enter to start · works with a controller too';
+  const hint = padBlocked ? 'Controllers are blocked in this preview window. Open Rigroid.html in Chrome to use one.'
+    : pad.id ? 'Controller ready: d-pad to choose, ✕ / A to start'
+    : touchMode ? 'Tap a save to start' : 'W/S to choose, Enter to start · Controller: press any button on it to connect';
   ctx.fillText(hint, VW / 2, VH - 40);
   ctx.fillText('Digroid art and sounds by JBWorks. Rigged by Mitchell.', VW / 2, VH - 20);
 }

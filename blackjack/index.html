@@ -221,6 +221,8 @@ button:disabled{opacity:.3;cursor:default}
 }
 .bjt.tv .acts2{max-width:420px}.bjt.tv .dealer .dn{font-size:clamp(15px,1.7vw,30px)}
 .rules td b{white-space:nowrap}
+
+.menu .r{display:flex;gap:6px}.menu .r button{flex:1;text-align:center;padding-left:4px;padding-right:4px}
 </style>
 </head>
 <body>
@@ -3220,6 +3222,10 @@ function menuHTML(S){
   const sat=!!S.me;let h='<div class="menu" style="max-height:calc(100dvh - 60px);overflow:auto">';
   if(S.game&&!sat)h+='<button onclick="P.menu=false;render();askName()">🪑 Sit down<small>play on this screen</small></button>';
   if(S.game)h+=`<button onclick="showInvite()">📨 Invite friends<small>table ${esc(S.code)} — they can sit down any time</small></button><button onclick="showStandings()">🏆 Standings<small>who’s up and who’s borrowing</small></button>`;
+  if(S.game&&sat&&S.game.phase==='betting'){
+    const free=[3,2,1,0].filter(i=>!S.game.players.some(p=>p.spot===i));
+    if(free.length)h+=`<div class="small center">🪑 Move to an empty chair</div><div class="r">${free.map(i=>`<button onclick="P.menu=false;send({t:'sit',spot:${i}});render()">${['Last','Third','Second','First'][i]}</button>`).join('')}</div>`;
+  }
   h+='<button onclick="showRules()">📖 How to play</button>';
   if(S.host){
     if(S.game){h+=`${S.seats.length<E.MAXPLAYERS?`<button onclick="send({t:'bot'})">🤖 Add a computer player<small>takes the chair next to you</small></button>`:''}`+(S.seats.length>1?'<button onclick="showPeople()">🪑 Who’s at the table<small>ask somebody to get up</small></button>':'')+
@@ -3310,8 +3316,8 @@ const countRow=()=>`<button class="opt ${COUNTING?'on':''}" onclick="toggleCount
 function chairHTML(S,G,i,deck){
   const p=G.players.find(x=>x.spot===i),betting=G.phase==='betting',mine=p&&p.id===S.me,seated=!!S.me;
   if(!p){
-    if(!betting||(seated&&G.players.length===E.MAXPLAYERS)||(!seated&&S.host))return ['','chr none'];
-    return [`<button class="opench" onclick="${seated?`send({t:'sit',spot:${i}})`:`askName(null,false,${i})`}">🪑<small>${seated?'Move here':'Sit here'}</small></button>`,'chr open'];
+    if(!betting||seated||S.host)return ['','chr none'];
+    return [`<button class="opench" onclick="askName(null,false,${i})">🪑<small>Sit here</small></button>`,'chr open'];
   }
   const s=who(S,p.id),turn=!!G.turn&&G.turn.id===p.id,n=p.hands.length,big=mine||turn||!seated;
   let top;

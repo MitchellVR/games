@@ -170,8 +170,10 @@ button:disabled{opacity:.3;cursor:default}
   .alone .chr .row{flex-direction:row}.alone .chr .row .card{margin-top:0;--cw:min(calc(92cqw/(1 + (var(--c) - 1)*var(--step))),var(--cap));margin-left:calc(var(--cw)*(var(--step) - 1))}.alone .chr .row .card:first-child{margin-left:0}
   .chr .hands.h2 .row .card{--cw:min(43cqw,var(--cap))!important}
 }
-.count{position:absolute;left:8px;top:6px;background:rgba(0,0,0,.4);border:1px solid rgba(232,195,90,.5);border-radius:10px;padding:3px 9px 5px;text-align:center;line-height:1.15;font-size:12px}
-.count b{display:block;font-size:26px;line-height:1.05;font-variant-numeric:tabular-nums}.count .up{color:#8ff0a4}.count .dn{color:#ffa8a0}.count small{display:block;font-size:11px;opacity:.9}.count .key{margin-top:3px;padding-top:3px;border-top:1px solid rgba(255,255,255,.2);opacity:.75}
+.count{position:absolute;left:8px;top:6px;background:rgba(0,0,0,.4);border:1px solid rgba(232,195,90,.5);border-radius:10px;padding:3px 9px 5px;text-align:center;line-height:1.15;font-size:12px;color:#fff;font-weight:400;pointer-events:auto;min-width:76px}
+.count b{display:block;font-size:26px;line-height:1.05;font-variant-numeric:tabular-nums}.count .up{color:#8ff0a4}.count .dn{color:#ffa8a0}.count small{display:block;font-size:11px;opacity:.9}
+.cnow{display:flex;gap:14px;align-items:center;background:rgba(0,0,0,.3);border-left:5px solid var(--gold);border-radius:10px;padding:10px 14px;margin:10px 0}.cnow>b{font-size:44px;line-height:1}.cnow p{margin:5px 0 0}.cnow.c-you{border-color:#8ff0a4}.cnow.c-you>b{color:#8ff0a4}.cnow.c-dealer{border-color:#ffa8a0}.cnow.c-dealer>b{color:#ffa8a0}
+.count .key{margin-top:3px;padding-top:3px;border-top:1px solid rgba(255,255,255,.2);opacity:.75}
 #r-count{grid-area:deal;position:relative;z-index:2;pointer-events:none}
 /* keeps the table still when the buttons come and go */
 #r-act{min-height:min(18vh,150px)}
@@ -223,6 +225,8 @@ button:disabled{opacity:.3;cursor:default}
 .rules td b{white-space:nowrap}
 
 .menu .r{display:flex;gap:6px}.menu .r button{flex:1;text-align:center;padding-left:4px;padding-right:4px}
+.swap.owe{background:rgba(190,60,50,.55);white-space:nowrap}.pay{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.pay button{flex:1;margin:0}
+@media(max-width:480px){.stand{font-size:13.5px}.stand td,.stand th{padding-left:3px!important;padding-right:3px!important}}
 </style>
 </head>
 <body>
@@ -2604,6 +2608,14 @@ const E=(function(root){
     if(p.chips>=MIN)err('You still have chips to play');
     p.chips+=START;p.loans++;
   }
+  // pay the house back, $1,000 at a time, between hands; it has to leave enough for a bet
+  const canRepay=p=>Math.max(0,Math.min(p.loans,Math.floor(p.chips/START),Math.floor((p.chips+p.bet-MIN)/START)));
+  function repay(G,id,n=1){
+    const p=P(G,id);if(!p||!p.loans)return;
+    if(G.phase!=='betting'&&G.phase!=='settle')err('You can pay the house back between hands');
+    if(!Number.isInteger(n)||n<1||n>canRepay(p))err('That would leave you without enough for a bet');
+    p.chips-=START*n;p.loans-=n;
+  }
   const inHand=G=>G.players.filter(p=>p.hands.length);
   function deal(G){
     if(G.phase!=='betting')return;
@@ -2714,7 +2726,7 @@ const E=(function(root){
     return {...rest,count:count(G),shoeLeft:shoe.length,shoeAll:deckCount(G)*52,
       dealer:{shown:dealer.shown,cards:dealer.cards.map((c,i)=>i===1&&!dealer.shown?{back:true}:c)}};
   }
-  return {SYM,START,MIN,MAXPLAYERS,RULES,total,isBJ,val,rand,newGame,P,addPlayer,removePlayer,place,bet,unbet,sitOut,loan,deal,insure,options,act,dealerStep,nextRound,best,count,publicView,inHand};
+  return {SYM,START,MIN,MAXPLAYERS,RULES,total,isBJ,val,rand,newGame,P,addPlayer,removePlayer,place,bet,unbet,sitOut,loan,canRepay,repay,deal,insure,options,act,dealerStep,nextRound,best,count,publicView,inHand};
 })(typeof window!=='undefined'?window:globalThis);
 </script>
 <!-- ======================= DECKS AND TALK (decks shared with the 500 game) ======================= -->
@@ -2967,6 +2979,7 @@ function onMsg(id,m){
       case 'unbet':G&&E.unbet(G,x);break;
       case 'out':G&&E.sitOut(G,x);break;
       case 'loan':G&&E.loan(G,x);break;
+      case 'repay':G&&E.repay(G,x,m.n);break;
       case 'ins':G&&E.insure(G,x,!!m.yes);break;
       case 'act':if(G&&['hit','stand','double','split'].includes(m.a))doAct(x,m.a);break;
     }
@@ -2999,6 +3012,7 @@ function plan(){
     const b=bots.find(s=>{const p=E.P(G,s.id);return p&&!p.bet;});
     if(b)return ['bet'+r+b.id,350,()=>{
       const p=E.P(G,b.id);if(p.chips<E.MIN){E.loan(G,b.id);say(b,'broke');}
+      else if(p.loans&&p.chips>=2*E.START)E.repay(G,b.id);
       E.bet(G,b.id,Math.max(E.MIN,Math.min(p.chips-p.chips%5,[20,30,50,50,100,150][E.rand(6)])));}];
     const waiting=H.seats.some(s=>{const p=E.P(G,s.id);return p&&!p.bet&&!p.out&&s.online;});
     const human=G.players.some(p=>p.bet&&!(seatOf(p.id)||{}).bot);
@@ -3221,7 +3235,7 @@ function menuHTML(S){
   if(!P.menu)return '';
   const sat=!!S.me;let h='<div class="menu" style="max-height:calc(100dvh - 60px);overflow:auto">';
   if(S.game&&!sat)h+='<button onclick="P.menu=false;render();askName()">🪑 Sit down<small>play on this screen</small></button>';
-  if(S.game)h+=`<button onclick="showInvite()">📨 Invite friends<small>table ${esc(S.code)} — they can sit down any time</small></button><button onclick="showStandings()">🏆 Standings<small>who’s up and who’s borrowing</small></button>`;
+  if(S.game)h+=`<button onclick="showInvite()">📨 Invite friends<small>table ${esc(S.code)} — they can sit down any time</small></button><button onclick="showStandings()">🏆 Standings<small>who’s up and who owes the house</small></button>${(mineIn(S)||{}).loans?`<button onclick="showBank()">🏦 Pay back the house<small>you owe ${money(mineIn(S).loans*E.START)}</small></button>`:''}`;
   if(S.game&&sat&&S.game.phase==='betting'){
     const free=[3,2,1,0].filter(i=>!S.game.players.some(p=>p.spot===i));
     if(free.length)h+=`<div class="small center">🪑 Move to an empty chair</div><div class="r">${free.map(i=>`<button onclick="P.menu=false;send({t:'sit',spot:${i}});render()">${['Last','Third','Second','First'][i]}</button>`).join('')}</div>`;
@@ -3242,17 +3256,26 @@ function showPeople(){panel('<h2>At the table</h2>'+P.state.seats.filter(s=>s.id
 function showStandings(){
   const S=P.state,G=S.game;if(!G)return;
   const rows=G.players.filter(p=>!p.gone).map(p=>{const s=who(S,p.id),inPlay=p.hands.length&&G.phase!=='settle'?p.hands.reduce((a,h)=>a+h.bet,0)+(p.ins||0):p.hands.length?0:p.bet;return {s,p,net:p.chips+inPlay-E.START*(1+p.loans)};}).sort((a,b)=>b.net-a.net);
-  panel(`<h2>🏆 Standings</h2><div style="overflow-x:auto"><table style="width:100%"><tr><th style="text-align:left">Player</th><th>Ahead</th><th>Won</th><th>21s</th><th>Best</th><th>Loans</th></tr>`+
-    rows.map(r=>`<tr><td style="text-align:left">${CHAR[r.s.face]||''} ${esc(r.s.label)}</td><td><b class="${r.net<0?'off':'on'}">${r.net>0?'+':''}${money(r.net)}</b></td><td>${r.p.stats.won}/${r.p.stats.hands}</td><td>${r.p.stats.bj}</td><td>${money(r.p.stats.best)}</td><td>${r.p.loans||'–'}</td></tr>`).join('')+'</table></div><p class="small">Won counts hands. 21s are blackjacks dealt. Bets on the table count as yours until the hand is over.</p>');
+  panel(`<h2>🏆 Standings</h2><div style="overflow-x:auto"><table class="stand" style="width:100%"><tr><th style="text-align:left">Player</th><th>Ahead</th><th>Owes</th><th>Won</th><th>21s</th><th>Best</th></tr>`+
+    rows.map(r=>`<tr><td style="text-align:left">${CHAR[r.s.face]||''} ${esc(r.s.label)}</td><td><b class="${r.net<0?'off':'on'}">${r.net>0?'+':''}${money(r.net)}</b></td><td>${r.p.loans?money(r.p.loans*E.START):'–'}</td><td>${r.p.stats.won}/${r.p.stats.hands}</td><td>${r.p.stats.bj}</td><td>${money(r.p.stats.best)}</td></tr>`).join('')+'</table></div>'+((mineIn(S)||{}).loans?`<button onclick="showBank()">🏦 Pay back the house</button>`:'')+'<p class="small">Ahead is your money minus the $1,000 you started with and anything you owe the house. Borrowing or paying back doesn’t change it. Won counts hands. 21s are blackjacks dealt. Bets on the table count as yours until the hand is over.</p>');
 }
+// what you owe the house, and paying it back
+function showBank(){
+  const S=P.state,G=S&&S.game,me=G&&mineIn(S);if(!me)return;
+  const inPlay=me.hands.length&&G.phase!=='settle'?me.hands.reduce((a,h)=>a+h.bet,0)+(me.ins||0):me.hands.length?0:me.bet,owe=me.loans*E.START,net=me.chips+inPlay-E.START-owe,open=G.phase==='betting'||G.phase==='settle',n=open?E.canRepay(me):0;
+  const row=(a,b)=>`<tr><td style="text-align:left">${a}</td><td style="text-align:right">${b}</td></tr>`,pay=k=>`<button onclick="payBack(${k})">Pay ${money(k*E.START)}${k===me.loans?' (all of it)':''}</button>`;
+  panel(`<h2>🏦 The house</h2><table style="width:100%">${row('In your hand',money(me.chips))}${inPlay?row('On the table',money(inPlay)):''}${row('You owe the house',owe?'−'+money(owe):'$0')}${row('What you started with','−'+money(E.START))}${row('<b>You’re ahead by</b>',`<b class="${net<0?'off':'on'}">${money(net)}</b>`)}</table>`+
+    (!owe?'<p>You don’t owe anything.</p>':n?`<div class="pay">${pay(1)}${n>1?pay(n):''}</div><p class="small">Paying back is optional and there’s no interest.</p>`:`<p>${open?'You need at least $1,005 to pay back $1,000 and still have a bet.':'You can pay back once this hand is over.'}</p>`));
+}
+function payBack(n){closeModal();const me=mineIn(P.state);P.bet=Math.min(P.bet||0,me.chips-me.chips%5-n*E.START);if(P.bet<0)P.bet=0;send({t:'repay',n});sfx('chip');render();}
 function showRules(){
   const o={...(P.state&&!HOMESCREEN?P.state.opts:OPTS)};if(o.casino){o.h17=true;o.oneDeck=false;}
   panel(`<h2>Blackjack</h2><p>You and your friends are all on the same side, against the dealer. The chips are play money.</p>
 <h3>The idea</h3><p>Get closer to <b>21</b> than the dealer without going over. Number cards count as their number, face cards are <b>10</b>, and an ace is <b>1 or 11</b>, whichever helps.</p>
 <h3>A hand</h3><ul><li>Up to four people play, right to left. Between hands you can tap an open chair, or a computer player’s, to move there.</li><li>Everybody bets, then gets two cards face up. The dealer gets one up and one down.</li><li><b>Hit</b> takes a card. <b>Stand</b> stops. Go over 21 and you <b>bust</b> and lose your bet right away.</li><li><b>Double</b>: double your bet and take exactly one more card.</li><li><b>Split</b>: two cards of the same value become two hands, each with its own bet, up to four hands. Split aces get one card each.</li><li>When everybody is done, the dealer turns over the hidden card and draws to 17.</li></ul>
 <h3>What it pays</h3><ul><li><b>Blackjack</b> (an ace and a 10-card on the deal) pays ${o.casino?'6 to 5: bet $100, win $120':'3 to 2: bet $100, win $150'}.</li><li>Any other win pays even money. A tie is a <b>push</b>, and your bet comes back.</li><li><b>Insurance</b>: when the dealer shows an ace you can bet half again that the dealer has blackjack. It pays 2 to 1. The textbook says skip it.</li></ul>
-<h3>Counting cards</h3><p>Every <b>2 to 6</b> that comes out is <b>+1</b>. Every <b>10, face card and ace</b> is <b>−1</b>. 7, 8 and 9 don’t count. A high count means more tens and aces are still to come, which is good for you, so that’s when to bet more. With six decks, the <b>per deck</b> number matters most: it’s the count divided by the decks left. Turn on <b>Card counting</b> in the menu to have it kept for you. It starts over at each shuffle.</p>
-<h3>House rules${o.casino?': casino':''}</h3><ul><li>The dealer never chooses: the rules say when to draw and when to stop.</li><li>The dealer <b>${o.h17?'hits':'stands on'}</b> a soft 17 (a 17 with an ace counted as 11).</li><li><b>${o.oneDeck?'One deck':'Six decks'}</b>, shuffled before they run out.</li><li>Everybody starts with $1,000. Run out and the house lends you another $1,000. It keeps count.</li></ul>`);
+<h3>Counting cards</h3><p>Every <b>2 to 6</b> that comes out is <b>+1</b>. Every <b>10, face card and ace</b> is <b>−1</b>. 7, 8 and 9 don’t count. A high count means more tens and aces are still to come, which is good for you, so that’s when to bet more. With six decks, the <b>per deck</b> number matters most: it’s the count divided by the decks left. Turn on <b>Card counting</b> in the menu to have it kept for you, then tap the count to see what it means. It starts over at each shuffle.</p>
+<h3>House rules${o.casino?': casino':''}</h3><ul><li>The dealer never chooses: the rules say when to draw and when to stop.</li><li>The dealer <b>${o.h17?'hits':'stands on'}</b> a soft 17 (a 17 with an ace counted as 11).</li><li><b>${o.oneDeck?'One deck':'Six decks'}</b>, shuffled before they run out.</li><li>Everybody starts with $1,000. Run out and the house lends you another $1,000. Pay it back between hands whenever you like.</li></ul>`);
 }
 
 /* ---- lobby ---- */
@@ -3307,11 +3330,27 @@ function renderTable(S){
 let COUNTING=lsGet('bj21-count')==='on';
 function toggleCount(){COUNTING=!COUNTING;lsSet('bj21-count',COUNTING?'on':'off');render();}
 const signed=n=>n>0?'+'+n:n<0?'−'+Math.abs(n):'0';
-function countHTML(G){
-  const t=Math.round(G.count/(G.shoeLeft/52)*10)/10;
-  return `<div class="count"><small>Count</small><b class="${G.count>0?'up':G.count<0?'dn':''}">${signed(G.count)}</b><small>${G.shoeAll>52?'per deck '+signed(t):''}</small><small class="key">2–6 +1<br>10–A −1</small></div>`;
+// What the count means. evenAt is the per-deck count where the odds are level; measured by playing millions of hands by the book (edgecount.js).
+function countRead(G){
+  const per=G.count/(G.shoeLeft/52),evenAt=G.rules.casino?4:G.shoeAll<=52?0:1,d=per-evenAt;
+  return {per:Math.round(per*10)/10,evenAt,side:d>=1?'you':d>=-1?'even':'dealer',swing:Math.round(Math.max(-5,Math.min(5,d))*5)/10};
 }
-const countRow=()=>`<button class="opt ${COUNTING?'on':''}" onclick="toggleCount()"><i class="sw"></i><span>Card counting<small>Keeps the count for you, only on your screen</small></span></button>`;
+function countHTML(G){
+  const c=countRead(G),col=c.side==='you'?'up':c.side==='dealer'?'dn':'';
+  return `<button class="count" aria-label="What the count means" onclick="showCount()"><small>Count ⓘ</small><b class="${col}">${signed(G.count)}</b><small>${G.shoeAll>52?'per deck '+signed(c.per):''}</small><small class="key ${col}">${{you:'Good<br>for you',even:'About<br>even',dealer:'Good for<br>the dealer'}[c.side]}</small></button>`;
+}
+function showCount(){
+  const G=P.state&&P.state.game;let now='';
+  if(G){
+    const c=countRead(G),m='$'+Math.abs(c.swing).toFixed(2),six=G.shoeAll>52;
+    now=`<div class="cnow c-${c.side}"><b>${signed(G.count)}</b><div><b>${{you:'Good for you: bet more',even:'About even: bet your usual',dealer:'Good for the dealer: bet small'}[c.side]}</b><p>${G.count>0?`${G.count} more low cards than high cards have come out, so the cards left are richer in tens and aces.`:G.count<0?`${-G.count} more high cards than low cards have come out, so the cards left have fewer tens and aces.`:'Low cards and high cards have come out evenly.'}</p><p>${c.swing?`Playing by the book, you’d ${c.swing>0?'win':'lose'} roughly <b>${m}</b> for every $100 you bet, on average.`:'Playing by the book, you’d come out about even on average.'}</p></div></div>`+
+      (six?`<p>About <b>${(G.shoeLeft/52).toFixed(1)} decks</b> are left, so that’s <b>${signed(c.per)} per deck</b>. ${G.rules.casino?'Casino rules lean toward the dealer, so you need about <b>+5 per deck</b> before the odds turn your way.':'The odds turn your way at about <b>+2 per deck</b>.'}</p>`:'<p>With a single deck, the odds turn your way at about <b>+1 per deck</b>.</p>');
+  }
+  panel(`<h2>What the count means</h2>${now}<h3>How it’s counted</h3><p><b>2 to 6</b> come out: <b>+1</b>. <b>10, J, Q, K, ace</b> come out: <b>−1</b>. <b>7, 8, 9</b>: no change. It goes back to 0 at each shuffle.</p>
+<h3>Why high is good</h3><p>Tens and aces give you more blackjacks, which pay extra, and make the dealer bust more often.</p>
+<h3>What to do with it</h3><ul><li><b>High:</b> bet more on the next hand.</li><li><b>Low:</b> bet the minimum or sit out.</li><li>It doesn’t say what the next card is. You’ll still lose plenty of hands at a high count.</li></ul>`);
+}
+const countRow=()=>`<button class="opt ${COUNTING?'on':''}" onclick="toggleCount();if(COUNTING)showCount()"><i class="sw"></i><span>Card counting<small>Keeps the count for you, only on your screen</small></span></button>`;
 // One chair: the cards on the felt in front, then the bet, then who is sitting there. Your own cards are always a touch larger; the others grow a little on their turn.
 function chairHTML(S,G,i,deck){
   const p=G.players.find(x=>x.spot===i),betting=G.phase==='betting',mine=p&&p.id===S.me,seated=!!S.me;
@@ -3330,6 +3369,7 @@ function chairHTML(S,G,i,deck){
   }else top='<div class="small center">In the next hand</div>';
   const bets=p.hands.reduce((a,h)=>a+h.bet,0);
   return [`${top}${n===1||(n&&!big)?`<div class="betl"><span class="chip7">${money(bets)}${n===1&&p.hands[0].doubled?' ×2':''}</span>${n>1&&G.phase==='settle'?` <span class="res ${p.net>0?'w':p.net<0?'l':'p'}">${p.net?(p.net>0?'+':'')+money(p.net):'Even'}</span>`:''}</div>`:''}${p.ins?`<div class="small">🛡️ ${money(p.ins)}</div>`:''}<div class="nm"><em>${CHAR[s.face]||'👤'}</em><b>${esc(s.label)}</b>${s.voice?'🎧':''}<small>${p.gone?'Left':!s.online?'Offline':money(p.chips)}</small></div>`+
+    (mine&&betting&&p.loans?`<button class="swap owe" onclick="showBank()">🏦 Owe ${money(p.loans*E.START)}</button>`:'')+
     (betting&&s.bot&&seated?`<button class="swap" aria-label="Swap chairs with ${esc(s.label)}" onclick="send({t:'sit',spot:${i}})">⇄ Swap</button>`:''),
     `chr ${mine?'me':''} ${turn?'turn':''} ${big?'big':'mini'} ${n>1?'multi':''} ${s.online?'':'off'}`];
 }
@@ -3360,7 +3400,7 @@ function actsHTML(S,G,me){
     const waiting=G.players.some(p=>p.bet)&&G.players.some(p=>!p.bet&&!p.out&&who(S,p.id).online&&!who(S,p.id).bot);
     if(me&&me.bet)return w(`<div class="r"><button class="ghost md" onclick="send({t:'unbet'})">Change my bet</button></div>${waiting?hurryBtn('Deal without the others'):''}`);
     if(me){
-      if(me.chips<E.MIN)return w('<div class="r"><button class="xl" onclick="send({t:\'loan\'})">🏦 Borrow $1,000</button></div><div class="small center">You’re out of chips. The house is happy to help, and it keeps count.</div>');
+      if(me.chips<E.MIN)return w('<div class="r"><button class="xl" onclick="send({t:\'loan\'})">🏦 Borrow $1,000</button></div><div class="small center">You’re out of chips. You can pay it back later.</div>');
       const b=P.bet||0,cs=[[5,'#b3261e'],[10,'#1f6fb5'],[50,'#c2611a'],[100,'#222'],[500,'#6a3fa0']];
       return w(`<div class="chips">${cs.map(([v,c])=>`<button class="pc" style="--c:${c}" aria-label="Add $${v}" onclick="addChip(${v})" ${b+v>me.chips?'disabled':''}>${v}</button>`).join('')}</div>`+
         `<div class="r"><button class="ghost md" onclick="P.bet=0;render()">Clear</button><button class="ghost md" onclick="P.bet=${me.chips-me.chips%5};sfx('chip');render()">All in</button><button class="ghost md" onclick="send({t:'out'})" ${me.out?'disabled':''}>Sit out</button></div>`+

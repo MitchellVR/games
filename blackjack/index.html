@@ -2699,7 +2699,7 @@ const E=(function(root){
   function nextRound(G){
     if(G.phase!=='settle')return;
     G.players=G.players.filter(p=>!p.gone);
-    G.players.forEach(p=>{p.hands=[];p.bet=0;p.ins=null;p.net=0;});
+    G.players.forEach(p=>{p.hands=[];p.bet=0;p.out=false;p.ins=null;p.net=0;});
     G.dealer={cards:[],shown:false};G.round++;G.phase='betting';G.shuffled=false;
     if(G.shoe.length<deckCount(G)*52*(G.rules.oneDeck?.5:.25))freshShoe(G);
   }
@@ -3035,7 +3035,7 @@ function plan(){
       else if(p.loans&&p.chips>=2*E.START)E.repay(G,b.id);
       E.bet(G,b.id,Math.max(E.MIN,Math.min(p.chips-p.chips%5,[20,30,50,50,100,150][E.rand(6)])));}];
     const waiting=H.seats.some(s=>{const p=E.P(G,s.id);return p&&!p.bet&&!p.out&&s.online;});
-    const human=G.players.some(p=>p.bet&&!(seatOf(p.id)||{}).bot);
+    const human=G.players.some(p=>{const s=seatOf(p.id)||{};return !s.bot&&(p.bet||(p.out&&s.online));}); // somebody sitting out still gets to watch the round
     if(!waiting&&human)return ['deal'+r,500,()=>E.deal(G)];
   }else if(G.phase==='insurance'){
     const q=G.players.filter(p=>p.hands.length&&p.ins===null),b=q.find(p=>(seatOf(p.id)||{}).bot),off=q.find(p=>!(seatOf(p.id)||{}).online);
@@ -3342,7 +3342,7 @@ function renderGoodbye(S){
   app.innerHTML=`<div class="home bye"><div class="boot">${HOUSE}👉🚪</div><div class="logo serif" style="font-size:min(13vw,16vh,100px)">Goodbye.</div><div class="big">The house kicks you out and asks you to never return.</div><p>${esc(S.thrown.label)}, you’re ${money(E.LIMIT)} down. That’s enough.</p><div class="hbs" style="--n:${b.length}">${b.join('')}</div></div>`;
 }
 function startOver(){
-  const o=P.state.thrown;send({t:'lobby'});
+  const o=P.state.thrown;P.msg='';send({t:'lobby'});
   send({t:'claim',label:o.label,face:o.face,token:token(),spot:o.spot});send({t:'start'});
 }
 function renderTable(S){
@@ -3401,7 +3401,7 @@ function chairHTML(S,G,i,deck){
   else if(betting){
     const v=mine?p.bet||P.bet||0:p.bet;
     top=`<div class="circle ${p.bet?'on':''}"><div class="pile">${v?money(v):'…'}<small>${p.bet?(mine||!seated?'Bet is in ✓':'✓ In'):p.out?(mine?'Sitting out':'Out'):mine?'Your bet':'Betting'}</small></div></div>`;
-  }else top='<div class="small center">In the next hand</div>';
+  }else top=`<div class="small center">${p.out?'Sitting out':'In the next hand'}</div>`;
   const bets=p.hands.reduce((a,h)=>a+h.bet,0);
   return [`${top}${n===1||(n&&!big)?`<div class="betl"><span class="chip7">${money(bets)}${n===1&&p.hands[0].doubled?' ×2':''}</span>${n>1&&G.phase==='settle'?` <span class="res ${p.net>0?'w':p.net<0?'l':'p'}">${p.net?(p.net>0?'+':'')+money(p.net):'Even'}</span>`:''}</div>`:''}${p.ins?`<div class="small">🛡️ ${money(p.ins)}</div>`:''}<div class="nm"><em>${CHAR[s.face]||'👤'}</em><b>${esc(s.label)}</b>${s.voice?'🎧':''}<small>${p.gone?'Left':!s.online?'Offline':money(p.chips)}</small></div>`+
     (mine&&betting&&p.loans?`<button class="swap owe" onclick="showBank()">🏦 Owe ${money(p.loans*E.START)}</button>`:'')+
@@ -3413,7 +3413,7 @@ function statusHTML(S,G,me){
   if(!P.online)return ['Reconnecting…<small>Your chair is saved.</small>'];
   if(G.phase==='betting'){
     const w=G.players.filter(p=>!p.bet&&!p.out&&who(S,p.id).online&&p.id!==S.me).map(p=>nm(p.id));
-    if(me&&!me.bet&&!me.out)return ['Place your bet',true];
+    if(me&&!me.bet&&!me.out)return [me.chips<E.MIN?'Out of chips':'Place your bet',true];
     if(w.length)return [w.length>2?`Waiting on ${w.length} players…`:`Waiting on ${w.join(' and ')}…`];
     return [G.players.some(p=>p.bet)?'Here come the cards…':'Everybody’s sitting out'];
   }
@@ -3436,10 +3436,10 @@ function actsHTML(S,G,me){
     const waiting=G.players.some(p=>p.bet)&&G.players.some(p=>!p.bet&&!p.out&&who(S,p.id).online&&!who(S,p.id).bot);
     if(me&&me.bet)return w(`<div class="r"><button class="ghost md" onclick="send({t:'unbet'})">Change my bet</button></div>${waiting?hurryBtn('Deal without the others'):''}`);
     if(me){
-      if(me.chips<E.MIN)return w('<div class="r"><button class="xl" onclick="send({t:\'loan\'})">🏦 Borrow $1,000</button></div><div class="small center">You’re out of chips. '+(me.loans===E.MAXLOANS-1?'This is the last loan. Lose it and the house throws you out.':'You can pay it back later.')+'</div>');
+      if(me.chips<E.MIN)return w('<div class="r">'+(G.players.length>1?`<button class="ghost md" onclick="send({t:'out'})" ${me.out?'disabled':''}>${me.out?'Sitting out':'Sit out'}</button>`:'')+'<button class="xl" onclick="send({t:\'loan\'})">🏦 Borrow $1,000</button></div><div class="small center">'+(me.loans===E.MAXLOANS-1?'This is the last loan. Lose it and the house throws you out.':'You can pay the house back later.')+'</div>');
       const b=P.bet||0,cs=[[5,'#b3261e'],[10,'#1f6fb5'],[50,'#c2611a'],[100,'#222'],[500,'#6a3fa0']];
       return w(`<div class="chips">${cs.map(([v,c])=>`<button class="pc" style="--c:${c}" aria-label="Add $${v}" onclick="addChip(${v})" ${b+v>me.chips?'disabled':''}>${v}</button>`).join('')}</div>`+
-        `<div class="r"><button class="ghost md" onclick="send({t:'out'})" ${me.out?'disabled':''}>Sit out</button><button class="ghost md" onclick="P.bet=${me.chips-me.chips%5};sfx('chip');render()">All in</button><button class="ghost md" onclick="P.bet=0;render()">Clear</button></div>`+
+        `<div class="r"><button class="ghost md" onclick="send({t:'out'})" ${me.out||G.players.length<2?'disabled':''}>Sit out</button><button class="ghost md" onclick="P.bet=${me.chips-me.chips%5};sfx('chip');render()">All in</button><button class="ghost md" onclick="P.bet=0;render()">Clear</button></div>`+
         `<div class="r"><button class="xl" onclick="send({t:'bet',amt:P.bet})" ${b<E.MIN?'disabled':''}>${b<E.MIN?'Tap some chips':`Bet ${money(b)} ▶`}</button></div>`);
     }
     return waiting?w(hurryBtn('Deal without the others')):'';

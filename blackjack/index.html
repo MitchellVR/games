@@ -2884,7 +2884,7 @@ function toggleSound(){SND.on=!SND.on;lsSet('bj21-sound',SND.on?'on':'off');if(S
 /* ============================ THE TABLE: runs on the device that started it ============================ */
 let H=null,peer=null,hostError='',TALKNOW=null,talkTimer=null;
 const conns=new Map(); // connection id -> {conn, seat, last}
-const OPTS={deck:'plain',hints:false,talk:false,casino:false,h17:false,oneDeck:false};
+const OPTS={deck:'plain',hints:false,talk:false,casino:true,h17:false,oneDeck:false};
 const uerr=m=>Object.assign(new Error(m),{user:true});
 const newCode=()=>String(1000+Math.floor(Math.random()*9000));
 function hostSave(){lsSet(SAVE_KEY,JSON.stringify({...H,saved:Date.now()}));}
@@ -3331,7 +3331,7 @@ function joinCode(){const c=$('codein').value.replace(/\D/g,'');if(c.length===4)
 function playSolo(){askName(()=>{startHost(true);},true);}
 
 /* ---- your name ---- */
-let askFace=null,askThen=null,askStart=false,askSpot=null,askBots=2,askCasino=false;
+let askFace=null,askThen=null,askStart=false,askSpot=null,askBots=2,askCasino=OPTS.casino;
 const pickIn=(b,set)=>b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('sel',x===b));
 function askName(before,start,spot){
   askSpot=Number.isInteger(spot)?spot:null;
@@ -3354,7 +3354,7 @@ function askOK(){
   closeModal();lsSet('bj21-me',label);lsSet('bj21-face',askFace);if(askThen)askThen();
   lsSet('bj21-seat',JSON.stringify({code:JOINMODE?P.code:H.code,label,face:askFace}));
   send({t:'claim',label,face:askFace,token:token(),spot:askSpot});
-  if(askStart){if(askCasino)send({t:'opt',k:'casino',v:true});for(let i=0;i<askBots;i++)send({t:'bot'});send({t:'start'});}
+  if(askStart){send({t:'opt',k:'casino',v:askCasino});for(let i=0;i<askBots;i++)send({t:'bot'});send({t:'start'});}
 }
 /* ---- inviting ---- */
 const joinURL=()=>siteURL()+'?join='+P.state.code;

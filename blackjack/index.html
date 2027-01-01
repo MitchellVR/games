@@ -2771,20 +2771,24 @@ const deckName=k=>k==='plain'?'Classic':`${CHAR[k]} ${BOTNAME[k]}’s`;
 const SND={on:lsGet('bj21-sound')!=='off',ctx:null};
 function audioCtx(){if(!SND.ctx){const A=window.AudioContext||window.webkitAudioContext;if(A)SND.ctx=new A();}if(SND.ctx&&SND.ctx.state==='suspended')SND.ctx.resume();return SND.ctx;}
 document.addEventListener('pointerdown',()=>{try{audioCtx();}catch(e){}document.querySelectorAll('#voices audio').forEach(a=>{if(a.paused)a.play().catch(()=>{});});},{passive:true});
+// Everything is soft on purpose: round tones that fade in and out, a felt-like brush for cards, and one gentle filter over the lot.
 function sfx(kind,n){
   if(!SND.on)return;
-  try{const c=audioCtx();if(!c)return;const t=c.currentTime+.01;
-    const tone=(f,st,d,type,v)=>{const o=c.createOscillator(),g=c.createGain();o.type=type||'sine';o.frequency.value=f;
-      g.gain.setValueAtTime(v||.15,t+st);g.gain.exponentialRampToValueAtTime(.001,t+st+d);o.connect(g);g.connect(c.destination);o.start(t+st);o.stop(t+st+d+.05);};
-    const snap=(st,f0)=>{const b=c.createBuffer(1,c.sampleRate*.07,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);
-      const s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=b;f.type='bandpass';f.frequency.value=f0||1800;g.gain.value=.6;s.connect(f);f.connect(g);g.connect(c.destination);s.start(t+st);};
-    if(kind==='card')for(let i=0;i<(n||1);i++)snap(i*.11);
-    else if(kind==='chip'){snap(0,4200);tone(2400,0,.05,'triangle',.05);tone(3100,.04,.06,'triangle',.05);}
-    else if(kind==='turn'){tone(660,0,.18);tone(990,.13,.3);}
-    else if(kind==='win')[523,659,784,1047].forEach((f,i)=>tone(f,i*.11,.3,'triangle',.13));
-    else if(kind==='bj')[523,659,784,1047,784,1047,1319].forEach((f,i)=>tone(f,i*.1,.35,'triangle',.14));
-    else if(kind==='lose'){tone(330,0,.3,'sawtooth',.05);tone(247,.25,.5,'sawtooth',.05);}
-    else if(kind==='push')tone(440,0,.25,'triangle');
+  try{const c=audioCtx();if(!c)return;const t=c.currentTime+.02;
+    if(!SND.out||SND.out.context!==c){const g=c.createGain(),f=c.createBiquadFilter();g.gain.value=.45;f.type='lowpass';f.frequency.value=2200;f.Q.value=.3;g.connect(f);f.connect(c.destination);SND.out=g;}
+    // a soft bell: a pure tone with a faint octave above it
+    const bell=(f,st,d,v)=>[[f,v||.12],[f*2,(v||.12)*.14]].forEach(([q,a])=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=q;
+      g.gain.setValueAtTime(.0001,t+st);g.gain.linearRampToValueAtTime(a,t+st+.025);g.gain.exponentialRampToValueAtTime(.0001,t+st+d);o.connect(g);g.connect(SND.out);o.start(t+st);o.stop(t+st+d+.05);});
+    // a card sliding onto felt
+    const brush=(st,v)=>{const len=.13,b=c.createBuffer(1,c.sampleRate*len,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++){const x=i/d.length;d[i]=(Math.random()*2-1)*Math.sin(Math.PI*Math.pow(x,.6))*(1-x);}
+      const s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=b;f.type='lowpass';f.frequency.value=750+Math.random()*200;g.gain.value=v;s.connect(f);f.connect(g);g.connect(SND.out);s.start(t+st);};
+    if(kind==='card')for(let i=0;i<(n||1);i++)brush(i*.11,n>4?.2:.28);
+    else if(kind==='chip'){bell(740,0,.12,.05);bell(988,.05,.16,.04);}
+    else if(kind==='turn'){bell(523,0,.5,.09);bell(659,.14,.7,.09);}
+    else if(kind==='win')[392,494,587].forEach((f,i)=>bell(f,i*.13,.8,.09));
+    else if(kind==='bj')[392,494,587,784].forEach((f,i)=>bell(f,i*.13,1.1,.09));
+    else if(kind==='lose'){bell(330,0,.5,.08);bell(277,.2,.8,.07);}
+    else if(kind==='push')bell(440,0,.6,.08);
   }catch(e){}
 }
 function toggleSound(){SND.on=!SND.on;lsSet('bj21-sound',SND.on?'on':'off');if(SND.on)sfx('turn');render();}

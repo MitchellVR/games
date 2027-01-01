@@ -251,6 +251,9 @@ button:disabled{opacity:.3;cursor:default}
 }
 #r-act{position:relative;z-index:1}
 .say.bank{text-align:center}.say .quip{font-weight:500;margin-top:2px}.debt{color:#ffc2bb;white-space:nowrap}
+.ends{flex-wrap:nowrap;width:100%;max-width:340px;margin:0 auto}.ends button{flex:1;font-size:15px;padding:6px 2px;min-width:0}.ends small{display:block;font-size:11px;opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-height:480px){.askbox{max-width:600px!important;width:min(600px,96vw)!important;max-height:calc(100dvh - 12px);overflow:auto;gap:5px!important;padding:8px 14px!important}.askbox>.big{display:none}.joinbox>.big,.beat>.big{display:block}
+.askbox input{padding:4px!important;font-size:20px!important}.askbox .faces button{font-size:22px;padding:1px 6px}.askbox .nums button{font-size:16px;padding:3px 8px}.askbox .ends button{font-size:14px;padding:3px 2px}.askbox .opt{padding:4px 12px;margin:2px 0}.askbox .askbtns button{padding:7px}}
 </style>
 </head>
 <body>
@@ -2943,9 +2946,18 @@ function botChair(want){
   const me=H.seats.find(s=>s.local)||H.seats.find(s=>!s.bot);if(!me)return o[0];
   return o.sort((a,b)=>Math.abs(a-me.spot)-Math.abs(b-me.spot)||a-b)[0];
 }
-function moveTo(id,spot){
+// once a real person who plays before you has bet, you keep your chair until the round ends, even if they take the bet back
+function chairLocked(id){
+  const G=H.G,s=seatOf(id);if(!G||!s)return false;
+  if(!H.held||H.held.round!==G.round)H.held={round:G.round,ids:[]};
+  if(G.phase==='betting')for(const x of H.seats)if(!x.bot&&(E.P(G,x.id)||{}).bet)
+    for(const y of H.seats)if(!y.bot&&y.spot<x.spot&&!H.held.ids.includes(y.id))H.held.ids.push(y.id);
+  return H.held.ids.includes(id);
+}
+function moveTo(id,spot,joining){
   const s=seatOf(id);if(!s||!MIDDLE.includes(spot)||s.spot===spot)return;
   if(H.G&&H.G.phase!=='betting')throw uerr('You can change chairs between hands');
+  if(!joining&&chairLocked(id))throw uerr('Somebody before you has bet, so chairs are locked until the round ends');
   const there=H.seats.find(x=>x.spot===spot);
   if(there&&!there.bot)throw uerr(there.label+' is sitting there');
   if(there)there.spot=s.spot;s.spot=spot;
@@ -2995,11 +3007,12 @@ function claim(id,me,m){
   if(!s&&m.back)return; // this phone had a seat once, but the table has been cleared since
   if(H.seats.some(x=>x!==s&&!x.bot&&x.label.toLowerCase()===label.toLowerCase()))throw uerr('Somebody here is already “'+label+'” — add an initial');
   if(!s){
-    const twin=H.seats.find(x=>x.bot&&x.label.toLowerCase()===label.toLowerCase())||(H.seats.length>=E.MAXPLAYERS&&H.seats.find(x=>x.bot));
+    const want=m.spot,twin=H.seats.find(x=>x.bot&&x.label.toLowerCase()===label.toLowerCase())||(H.seats.length>=E.MAXPLAYERS&&(H.seats.find(x=>x.bot&&x.spot===want)||H.seats.find(x=>x.bot)));
     if(!twin&&H.seats.length>=E.MAXPLAYERS)throw uerr('The table is full ('+E.MAXPLAYERS+' max)');
     if(H.G&&H.G.players.length>=E.MAXPLAYERS&&!(twin&&['betting','settle'].includes(H.G.phase)))throw uerr('The table is full until this hand is over. Try again in a moment.');
     if(twin){if(!Number.isInteger(m.spot)||H.seats.length>=E.MAXPLAYERS)m.spot=twin.spot;unseat(twin.id);} // the real person is here, so the computer version gets up
     s={id:'s'+(++H.n),token:tok,face:freeFace(m.face),spot:chairFor(m.spot)};seatSomeone(s);
+    if(Number.isInteger(want)&&s.spot!==want&&(!H.G||H.G.phase==='betting')&&(H.seats.find(x=>x.spot===want)||{bot:true}).bot)moveTo(s.id,want,true);
   }
   s.label=label;s.online=true;s.conn=id;s.local=id==='local';me.seat=s.id;
   for(const [cid,c] of conns)if(cid!==id&&c.seat===s.id)c.seat=null;
@@ -3017,14 +3030,14 @@ function onMsg(id,m){
       if(!(m.k in OPTS))return;
       if(['h17','oneDeck','casino'].includes(m.k)&&G)throw uerr('House rules change in the lobby, between games.');
       H.opts[m.k]=m.k==='deck'?(ROSTER.includes(m.v)?m.v:'plain'):!!m.v;break;
-    case 'lobby':H.G=null;H.outs={};break;
+    case 'lobby':H.G=null;H.held=null;H.outs={};break;
     case 'clear':H.G=null;H.outs={};H.seats=[];for(const c of conns.values())c.seat=null;break;
     case 'hurry':hurry();break;
   }
   const anyone=host||me.seat;
   if(m.t==='start'&&anyone&&!G){
     if(!H.seats.length)throw uerr('Somebody has to sit down first');
-    H.names={};H.outs={};H.G=E.newGame({h17:H.opts.h17,oneDeck:H.opts.oneDeck,casino:H.opts.casino});H.seats.forEach(s=>E.addPlayer(H.G,s.id,s.spot));
+    H.names={};H.outs={};H.held=null;H.G=E.newGame({h17:H.opts.h17,oneDeck:H.opts.oneDeck,casino:H.opts.casino});H.seats.forEach(s=>E.addPlayer(H.G,s.id,s.spot));
   }
   if(m.t==='next'&&anyone&&G)E.nextRound(G);
   if(m.t==='claim')claim(id,me,m);
@@ -3124,7 +3137,7 @@ function sendTo(id){
   const c=conns.get(id);if(!c||!c.conn.open)return;
   const G=H.G;
   const out=!c.seat&&G&&outs()[id==='local'?token():c.tok];
-  c.conn.send({t:'state',me:c.seat||null,thrown:out?{label:out.label,face:out.face,spot:out.spot,hope:friends().some(s=>!out.no.includes(s.id))}:null,
+  c.conn.send({t:'state',me:c.seat||null,locked:!!c.seat&&chairLocked(c.seat),thrown:out?{label:out.label,face:out.face,spot:out.spot,hope:friends().some(s=>!out.no.includes(s.id))}:null,
     deadbeats:c.seat?Object.values(outs()).filter(o=>!o.no.includes(c.seat)).map(o=>({k:o.k,label:o.label,face:o.face})):[],host:id==='local',code:H.code,opts:H.opts,hostName:(H.seats.find(s=>s.local)||{}).label||null,
     seats:H.seats.map(s=>({id:s.id,spot:s.spot,face:s.face,label:s.label,bot:!!s.bot,online:s.online,voice:s.online&&s.voice||null})),
     names:H.names||{},game:G?E.publicView(G):null,can:G&&G.turn&&G.turn.id===c.seat?E.options(G):{},talk:TALKNOW});
@@ -3288,6 +3301,9 @@ function askName(before,start,spot){
   $('modal').innerHTML=`<div class="ask" onclick="if(event.target===this)closeModal()"><div class="askbox"><div class="big">What’s your name?</div>`+
     `<input id="nmin" maxlength="14" autocomplete="off" autocapitalize="words" enterkeyhint="done" value="${esc(cleanName(lsGet('bj21-me')))}" placeholder="Your name" onkeydown="if(event.key==='Enter')askOK()">`+
     `<div class="faces">${ROSTER.filter(f=>!taken.includes(f)).map(f=>`<button aria-label="${BOTNAME[f]}" class="${f===askFace?'sel':''}" onclick="askFace='${f}';pickIn(this)">${CHAR[f]}</button>`).join('')}</div>`+
+    (askSpot===null?`<div class="small">Where do you want to sit?</div><div class="faces nums ends">${[[3,'Chair 1','plays first'],[null,'Middle',''],[0,'Chair 4','plays last']].reverse().map(([v,t,u])=>{
+      const by=v!==null&&!HOMESCREEN&&P.state&&P.state.seats.find(x=>x.spot===v&&!x.bot);
+      return `<button class="${v===null?'sel':''}" ${by?'disabled':''} onclick="askSpot=${v};pickIn(this)">${t}<small>${by?esc(by.label):u||'in between'}</small></button>`;}).join('')}</div>`:'')+
     (start?`<div class="small">Computer players beside you</div><div class="faces nums">${[0,1,2,3].map(n=>`<button class="${n===askBots?'sel':''}" onclick="askBots=${n};pickIn(this)">${n}</button>`).join('')}</div><button class="opt ${askCasino?'on':''}" onclick="askCasino=!askCasino;this.classList.toggle('on',askCasino)"><i class="sw"></i><span>Casino rules<small>Tougher: blackjack pays 6 to 5, dealer hits soft 17</small></span></button>`:'')+
     '<div class="askbtns"><button class="ghost" onclick="closeModal()">Cancel</button><button onclick="askOK()">Sit down ▶</button></div></div></div>';
   const i=$('nmin');i.focus();i.select();
@@ -3326,7 +3342,8 @@ function menuHTML(S){
   if(S.game)h+=`<button onclick="showInvite()">📨 Invite friends<small>table ${esc(S.code)} — they can sit down any time</small></button><button onclick="showStandings()">🏆 Standings<small>who’s up and who owes the house</small></button>${(mineIn(S)||{}).loans?`<button onclick="showBank()">🏦 Pay back the house<small>you owe ${money(mineIn(S).loans*E.START)}</small></button>`:''}`;
   if(S.game&&sat&&S.game.phase==='betting'){
     const free=[3,2,1,0].filter(i=>!S.game.players.some(p=>p.spot===i));
-    if(free.length)h+=`<div class="small center">🪑 Move to an empty chair</div><div class="r">${free.map(i=>`<button onclick="P.menu=false;send({t:'sit',spot:${i}});render()">${['Last','Third','Second','First'][i]}</button>`).join('')}</div>`;
+    if(S.locked)h+='<div class="small center">🔒 Somebody before you has bet. Chairs are locked until the round ends.</div>';
+    else if(free.length)h+=`<div class="small center">🪑 Move to an empty chair</div><div class="r">${free.map(i=>`<button onclick="P.menu=false;send({t:'sit',spot:${i}});render()">${['Last','Third','Second','First'][i]}</button>`).join('')}</div>`;
   }
   h+='<button onclick="showRules()">📖 How to play</button>';
   if(S.host){
@@ -3475,7 +3492,7 @@ function chairHTML(S,G,i,deck){
   const bets=p.hands.reduce((a,h)=>a+h.bet,0);
   return [`${top}${n===1||(n&&!big)?`<div class="betl"><span class="chip7">${money(bets)}${n===1&&p.hands[0].doubled?' ×2':''}</span>${n>1&&G.phase==='settle'?` <span class="res ${p.net>0?'w':p.net<0?'l':'p'}">${p.net?(p.net>0?'+':'')+money(p.net):'Even'}</span>`:''}</div>`:''}${p.ins?`<div class="small">🛡️ ${money(p.ins)}</div>`:''}<div class="nm"><em>${CHAR[s.face]||'👤'}</em><b>${esc(s.label)}</b>${s.voice?'🎧':''}<small>${p.gone?'Left':!s.online?'Offline':money(p.chips)+(p.loans&&betting&&!mine?` <span class="debt" title="Owes the house ${money(p.loans*E.START)}">🏦−$${p.loans*E.START/1000}k</span>`:'')}</small></div>`+
     (mine&&betting&&p.loans?`<button class="swap owe" onclick="showBank()">🏦 Owe ${money(p.loans*E.START)}</button>`:'')+
-    (betting&&s.bot&&seated?`<button class="swap" aria-label="Swap chairs with ${esc(s.label)}" onclick="send({t:'sit',spot:${i}})">⇄ Swap</button>`:''),
+    (betting&&s.bot&&seated&&!S.locked?`<button class="swap" aria-label="Swap chairs with ${esc(s.label)}" onclick="send({t:'sit',spot:${i}})">⇄ Swap</button>`:''),
     `chr ${mine?'me':''} ${turn?'turn':''} ${big?'big':'mini'} ${n>1?'multi':''} ${s.online?'':'off'}`];
 }
 function statusHTML(S,G,me){
